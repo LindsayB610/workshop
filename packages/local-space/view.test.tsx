@@ -145,6 +145,16 @@ it('normalizes Meet presentation variants without losing a requested account or 
   }
   expect(invoke).toHaveBeenCalledTimes(1)
 })
+it('passes the invited email to Meet without silently changing accounts', async () => {
+  const url = 'https://meet.google.com/abc-defg-hij?authuser=work%2Bteam%40example.org'
+  invoke.mockResolvedValue(undefined)
+  await openSource(url)
+  expect(invoke).toHaveBeenCalledWith('open_edition_meet', { url })
+  for (const suffix of ['&authuser=1', '&hs=122', '%0a', '%40other.org']) {
+    await expect(openSource(url + suffix)).rejects.toThrow()
+  }
+  expect(invoke).toHaveBeenCalledTimes(1)
+})
 it('stops polling while hidden and resumes on visibility change', async () => {
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
   try {

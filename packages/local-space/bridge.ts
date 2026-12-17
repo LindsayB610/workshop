@@ -15,10 +15,14 @@ export async function openSource(url: string) {
   if (parsed.hostname.replace(/\.$/, '') === 'meet.google.com') {
     // Never discard an account choice or forward arbitrary parameters to the app.
     const room = /^\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?$/.exec(parsed.pathname)
-    if (!room || parsed.port || parsed.hash || !/^(?:\?hs=\d+)?$/.test(parsed.search))
+    const account = parsed.searchParams.get('authuser')
+    const suffix = account === null ? '' : '?authuser=' + encodeURIComponent(account)
+    if (account !== null && (!/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(account) ||
+      parsed.search !== suffix)) throw new MeetUnavailable()
+    if (!room || parsed.port || parsed.hash || (account === null && !/^(?:\?hs=\d+)?$/.test(parsed.search)))
       throw new MeetUnavailable()
     try {
-      await invoke<void>('open_edition_meet', { url: 'https://meet.google.com/' + room[1] })
+      await invoke<void>('open_edition_meet', { url: 'https://meet.google.com/' + room[1] + suffix })
     } catch {
       throw new MeetUnavailable()
     }

@@ -14,7 +14,9 @@ this Mac. Refresh cannot fetch an issue from the web.
 
 Expand a scheduled call to see its join link and any prep materials saved with
 the edition. On macOS, **Join Google Meet** opens a direct room link in the
-Google Meet app installed through Chrome. If Workshop cannot open the app,
+Google Meet app installed through Chrome. Workshop passes the account email
+when saved with the link. Check the identity on Meet's preview before joining.
+If Workshop cannot open the app,
 it reports the problem without switching to a browser tab.
 Other external HTTPS links open on request and may require a network connection.
 Return to **Tools** to close the reader. Choose **Disable tool** from its shelf

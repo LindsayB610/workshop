@@ -57,10 +57,45 @@ impl Session {
 
 const MEET_ERROR: &str = "Could not open Google Meet";
 
+fn valid_meet_query(query: &str) -> bool {
+    let Some((local, domain)) = query
+        .strip_prefix("authuser=")
+        .and_then(|value| value.split_once("%40"))
+    else {
+        return false;
+    };
+    // Match the encoded spelling directly so alternate escapes cannot slip through.
+    let valid_local = local.split('.').all(|atom| {
+        !atom.is_empty()
+            && atom.split("%2B").all(|part| {
+                part.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            })
+    });
+    valid_local
+        && domain.len() <= 253
+        && domain
+            .rsplit_once('.')
+            .is_some_and(|(_, tld)| tld.len() >= 2 && tld.bytes().all(|b| b.is_ascii_alphabetic()))
+        && domain.split('.').all(|label| {
+            (1..=63).contains(&label.len())
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
 fn meet_command(label: &str, url: &str) -> Reply<Command> {
     let code = url
         .strip_prefix("https://meet.google.com/")
         .ok_or(MEET_ERROR)?;
+    let code = match code.split_once('?') {
+        None => code,
+        Some((code, query)) if valid_meet_query(query) => code,
+        Some(_) => return Err(MEET_ERROR),
+    };
     if label != "main"
         || code.len() != 12
         || !code.bytes().enumerate().all(|(index, byte)| match index {
@@ -300,6 +335,41 @@ mod tests {
             url,
         ]));
         assert_eq!(meet_command("preview", url).err(), Some(MEET_ERROR));
+    }
+
+    #[test]
+    fn meet_accepts_only_one_canonical_email() {
+        let base = "https://meet.google.com/abc-defg-hij";
+        for email in ["a%40example.org", "A.b_2-c%2Btag%40sub-1.example.org"] {
+            let url = format!("{base}?authuser={email}");
+            let command = meet_command("main", &url).unwrap();
+            assert_eq!(command.get_args().last(), Some(std::ffi::OsStr::new(&url)));
+            assert_eq!(meet_command("preview", &url).err(), Some(MEET_ERROR));
+        }
+        for value in [
+            "0",
+            "a@example.org",
+            "a+b%40example.org",
+            "a%2bb%40example.org",
+            "a%0A%40example.org",
+            "a\0%40example.org",
+            "a%40example.org\n",
+            "a%40example.org&authuser=b%40example.org",
+            "a%40example.org&x=y",
+            "a%40example.org?x",
+            "a%40example.org#x",
+            "a%40b%40example.org",
+            "%40example.org",
+            "a..b%40example.org",
+            "é%40example.org",
+            "a%40example",
+            "a%40-example.org",
+            "a%40example..org",
+            "a%40127.0.0.1",
+        ] {
+            let url = format!("{base}?authuser={value}");
+            assert_eq!(meet_command("main", &url).err(), Some(MEET_ERROR));
+        }
     }
 
     #[test]

@@ -17,8 +17,15 @@
   border-bottom: 1px solid #39393b;
 }
 .ls-edition-time { color: #ccc; }
-.ls-feedback { color: #ffdc65; }
-.ls-feedback:empty { display: none; }
+.ls-controls button { width: 8em; }
+.ls-feedback {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .ls-controls button:disabled { cursor: progress; opacity: .75; }
 .ls-status:empty { display: none; }
 .ls-controls :is(button, select) {
@@ -33,22 +40,3 @@
 }
 .ls-controls :focus-visible { outline: 2px solid #ffdd00; }
 .ls-status p, .ls-reader > [role="alert"] { margin: .25rem 0; color: #ffdf86; }
-.ls-reader .ls-provisional {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  margin: 0;
-  padding: .5rem clamp(.75rem, 3vw, 2rem);
-  font: 500 .875rem/1.4 Inter, sans-serif;
-  color: #ffdf86;
-  background: #171617;
-  border-bottom: 1px solid #39393b;
-}
-.ls-reader .ls-provisional ~ .ls-gazette :is([id], button, summary) {
-  scroll-margin-top: 5rem;
-}
-.ls-reader .ls-provisional ~ .ls-gazette nav { top: 4rem; max-height: calc(100vh - 5rem); }
-@media (prefers-reduced-motion: no-preference) {
-  .ls-feedback > span { animation: ls-confirm .7s ease-out; }
-  @keyframes ls-confirm { from { color: white; } to { color: #ffdc65; } }
-}

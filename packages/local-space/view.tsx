@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { closeSession, openSession, openSource, pacificDay, readIssue } from './bridge'
-import { changes } from './changes'
 import { Gazette } from './Gazette'
 import './reader.css'
 
@@ -10,27 +9,13 @@ const shortDate = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', d
 const stamp = (date: Date) => shortDate.format(date) + ' · ' + time.format(date) + ' PT'
 type Snapshot = NonNullable<Awaited<ReturnType<typeof readIssue>>>
 
-const checkTime = new Intl.DateTimeFormat('en-US', { timeZone, timeStyle: 'medium' })
 type Issue = NonNullable<Snapshot['issue']>
-
-function difference(before: Issue | undefined, after: Issue) {
-  const a = before?.edition
-  const b = after.edition
-  if (!a || a.date !== b.date) return 'Loaded ' + shortDate.format(new Date(b.date + 'T12:00:00Z'))
-  if (before?.revision === after.revision && a.familyOwner === b.familyOwner) return ''
-  const summary = changes(a, b)
-  if (summary) return summary.replace(/\.$/, '')
-  if (a.familyOwner !== b.familyOwner) return 'Household schedule updated'
-  if (before?.revision !== after.revision) return 'Edition changed · No content changes'
-  return ''
-}
 
 export function WorkshopToolView() {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [selected, setPin] = useState('')
-  const [checking, setChecking] = useState(false)
-  const [click, setClick] = useState(0)
-  const [notice, setNotice] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const checking = feedback === 'Checking…'
   const [busy, setBusy] = useState(true)
   const [failed, setFailed] = useState(false)
   const [linkError, setLinkError] = useState(false)
@@ -45,9 +30,8 @@ export function WorkshopToolView() {
     let revision = 0
     let choice = ''
     let current: Issue | undefined
-    let attempted = false
     let manual = false
-    let recent = ''
+    let feedbackTimer: number
     let session: Promise<string> | undefined
     let timer: number
 
@@ -61,23 +45,20 @@ export function WorkshopToolView() {
     }
     async function load(next = choice, trigger: 'check' | 'select' | 'manual' = 'check') {
       manual = trigger === 'manual'
-      setChecking(manual)
-      if (trigger === 'select') {
-        current = undefined
-        recent = ''
-        setNotice('')
+      if (trigger !== 'check') {
+        window.clearTimeout(feedbackTimer)
+        setFeedback(manual ? 'Checking…' : '')
       }
+      if (trigger === 'select') current = undefined
       if (manual) {
-        setClick(n => n + 1)
         setPin('')
-        setNotice('')
         setLinkError(false)
       }
       choice = next > pacificDay.format(new Date()) ? '' : next
       if (choice !== next) setPin('')
       const request = ++revision
       const active = () => !disposed && request === revision
-      setBusy(true)
+      if (trigger !== 'check') setBusy(true)
       try {
         session ??= openSession().catch(error => {
           session = undefined
@@ -88,22 +69,14 @@ export function WorkshopToolView() {
         const result = await readIssue(token, choice, active)
         if (active() && result) {
           const after = result.issue
-          const previous = current
-          const checked = 'Checked ' + checkTime.format(new Date()) + ' PT'
-          if (!after) {
-            recent = ''
-            setNotice(manual ? checked : '')
-          } else if (previous || manual || (attempted && trigger === 'check')) {
-            const diff = difference(previous, after)
-            if (diff) recent = previous?.edition.date === after.edition.date && !diff.startsWith('Edition changed') ? diff : ''
-            const fallback = result.skipped || result.conflict
-            if (manual || diff) {
-              const unchanged = recent
-                ? 'No newer edition · Last change: ' + recent
-                : 'No newer edition'
-              const message = diff || (fallback ? 'No change to verified copy' : unchanged)
-              setNotice(message + ' · ' + checked)
-            }
+          const unchanged = current?.revision === after?.revision &&
+            current?.edition.familyOwner === after?.edition.familyOwner
+          if (manual) {
+            setFeedback(!after ? 'Checked' : unchanged ? 'No change' : 'Updated')
+            feedbackTimer = window.setTimeout(() => setFeedback(''), 2000)
+          } else if (!unchanged) {
+            window.clearTimeout(feedbackTimer)
+            setFeedback('')
           }
           current = after
           setSnapshot(result)
@@ -114,14 +87,12 @@ export function WorkshopToolView() {
           const expired = session
           session = undefined
           void expired?.then(closeSession).catch(() => {})
-          setNotice('')
+          setFeedback('')
           setFailed(true)
         }
       } finally {
         if (active()) {
-          attempted = true
           manual = false
-          setChecking(false)
           setBusy(false)
           schedule()
         }
@@ -135,6 +106,7 @@ export function WorkshopToolView() {
     void Promise.resolve().then(() => { if (!disposed) checkVisible() })
     return () => {
       disposed = true
+      window.clearTimeout(feedbackTimer)
       window.clearTimeout(timer)
       window.removeEventListener('focus', checkVisible)
       window.removeEventListener('pageshow', checkVisible)
@@ -148,12 +120,6 @@ export function WorkshopToolView() {
   const dates = snapshot?.dates.filter(date => date <= today) ?? []
   const issue = snapshot?.issue && snapshot.issue.edition.date <= today ? snapshot.issue : undefined
   const edition = issue?.edition
-  const status = edition?.dailyRecord?.status
-  const provisional = status === 'complete' ? '' :
-    status === 'partial' ? 'Some sources could not be checked.' :
-    status === 'ledger_changed' ? 'The task list has changed since this edition.' :
-    status === 'unverified' ? 'Some changes could not be verified.' :
-    'Daily coverage is unavailable.'
   return <div className="ls-reader">
     <div className="ls-controls">
       <label>Edition <select value={pin} onChange={event => {
@@ -167,11 +133,9 @@ export function WorkshopToolView() {
         {pin && !dates.includes(pin) && <option value={pin}>{pin}</option>}
         {dates.map(date => <option key={date} value={date}>{date}</option>)}
       </select></label>
-      <button type="button" title="Load the latest verified edition saved on this Mac" disabled={checking} onClick={() => refresh.current()}>Refresh</button>
+      <button type="button" aria-label="Refresh" title="Load the latest verified edition saved on this Mac" disabled={checking} onClick={() => refresh.current()}>{feedback || 'Refresh'}</button>
       {edition && <span className="ls-edition-time">Edition as of {stamp(new Date(edition.asOf))}</span>}
-      <span className="ls-feedback" role="status" aria-atomic="true">
-        {checking ? 'Checking this Mac…' : !failed && notice && <span key={click}>{notice}</span>}
-      </span>
+      <span className="ls-feedback" role="status" aria-live="polite" aria-atomic="true">{feedback}</span>
     </div>
     <div className="ls-status" role="status">
       {busy && !checking && !issue && <p>Checking local editions…</p>}
@@ -182,7 +146,6 @@ export function WorkshopToolView() {
       {!busy && !failed && snapshot && !snapshot.todayAvailable && (pin || issue) && <p>No verified edition for today.</p>}
       {edition && !edition.familyOwner && <p>Household events can’t be identified without the family label.</p>}
     </div>
-    {edition && provisional && <p className="ls-provisional" role="note">Provisional · {provisional}</p>}
     {linkError && <p role="alert">Could not open this source.</p>}
     {issue && <Gazette key={JSON.stringify([issue.revision, issue.edition.familyOwner])} edition={issue.edition} art={issue.art} open={open} />}
   </div>

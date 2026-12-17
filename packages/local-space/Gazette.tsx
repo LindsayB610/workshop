@@ -1,0 +1,507 @@
+import { useState } from 'react'
+import { stoneFrame } from './stoneFrames'
+import type { Edition, Item, Link } from './model'
+import { Links } from './Links'
+import { Readouts, Timeline } from './Instruments'
+import './gazette.css'
+
+type Props = {
+  edition: Edition
+  art: { masthead?: string; spinel?: string }
+  open: (url: string) => void
+}
+type Copy = { id?: string; text: string; links: Link[] }
+
+function clock(minutes: number) {
+  return (
+    (Math.floor(minutes / 60) % 12 || 12) +
+    ':' +
+    String(minutes % 60).padStart(2, '0') +
+    (minutes % 1440 < 720 ? ' AM' : ' PM')
+  )
+}
+
+function prose(text: string, labels: string[]) {
+  let body = text.trim()
+  for (const label of labels) {
+    if (!label || !body.toLowerCase().startsWith(label.toLowerCase())) continue
+    const rest = body.slice(label.length)
+    if (/^[.!?]?$/.test(rest)) return ''
+    const separator = rest.match(/^\s*(?:[.:|·–—]|\s-)\s+/)
+    if (separator) body = rest.slice(separator[0].length)
+  }
+  return body
+}
+
+function extra(items: Item[], links: Link[]) {
+  const used = new Set(items.flatMap((i) => i.links.map((l) => l.url)))
+  return links.filter((l) => !used.has(l.url))
+}
+
+function empty(text: string) {
+  return (
+    !text.trim() ||
+    /^(none|no household updates|no family events reported)\.?$/i.test(
+      text.trim(),
+    )
+  )
+}
+
+function invoiceLines(body: string) {
+  return body
+    .split(
+      /(?<=[;!?])\s+|(?<=\.)\s+(?=[A-Z$\d])|\n+|\s+·\s+(?=(?:overdue|paid|open|due|draft|past due)\b)/i,
+    )
+    .map((line, index) => (
+      <span key={index} className="ls-invoice-line">
+        {line.split(/(\b(?:overdue|past due)\b)/i).map((part, i) =>
+          i % 2 ? (
+            <strong className="ls-gold" key={i}>
+              {part}
+            </strong>
+          ) : (
+            part
+          ),
+        )}
+      </span>
+    ))
+}
+
+export function Gazette({ edition, art, open }: Props) {
+  const [failedPhoto, setFailedPhoto] = useState<string>()
+  const stone = edition.stone?.jpeg === failedPhoto ? undefined : edition.stone
+  const frame = stone && stoneFrame(stone.jpeg)
+  const {
+    date,
+    asOf,
+    events,
+    feature,
+    delivery,
+    desk,
+    dailyRecord,
+    briefing,
+    display,
+    placements,
+    familyOwner,
+  } = edition
+  const day = new Date(date + 'T00:00:00Z')
+  const pretty = day.toLocaleDateString('en-US', {
+    dateStyle: 'full',
+    timeZone: 'UTC',
+  })
+  const tomorrow = new Date(+day + 86400000).toLocaleDateString('en-US', {
+    weekday: 'long',
+    timeZone: 'UTC',
+  })
+  const stamp = new Date(asOf)
+  const timeZone = 'America/Los_Angeles'
+  const local = stamp.toLocaleTimeString('en-US', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+  const now =
+    stamp.toLocaleDateString('sv-SE', { timeZone }) < date
+      ? -1
+      : Number(local.slice(0, 2)) * 60 + Number(local.slice(3))
+  const groups = new Map<string, Item[]>()
+  const rows = (key: string) => groups.get(key) ?? []
+  const household: Copy[] = []
+  for (const raw of dailyRecord?.items ?? []) {
+    const item =
+      display && Object.prototype.hasOwnProperty.call(display, raw.id)
+        ? { ...raw, text: display[raw.id] }
+        : raw
+    const target =
+      placements && Object.prototype.hasOwnProperty.call(placements, item.id)
+        ? placements[item.id]
+        : undefined
+    const key =
+      item.kind === 'today'
+        ? (target ?? (briefing ? 'attention' : 'today'))
+        : item.kind
+    if (!groups.has(key)) groups.set(key, [])
+    rows(key).push(item)
+    if (key === 'family' || key === 'household') {
+      if (!empty(item.text)) household.push(item)
+      else if (item.links.length) household.push({ ...item, text: '' })
+    }
+  }
+  const note = edition.familyNote.trim()
+  if (
+    !rows('family').length &&
+    !empty(note) &&
+    !household.some((i) => i.text.trim() === note) &&
+    !events.some((e) => e.note.trim() === note || e.title.trim() === note)
+  )
+    household.push({ text: note, links: [] })
+
+  // Placement indices refer to the publisher's order, even when calls arrive out of order.
+  const schedule = events
+    .map((original, index) => {
+      const items = rows('event:' + index)
+      const event = items.length
+        ? {
+            ...original,
+            note: items.map((i) => i.text).join('\n\n'),
+            links: [
+              ...extra(items, original.links),
+              ...items.flatMap((i) => i.links),
+            ],
+          }
+        : original
+      return { original, event, items, index }
+    })
+    .sort((a, b) => a.event.start - b.event.start)
+  const calls = schedule.filter((c) => c.event.owner !== familyOwner)
+  const next = briefing
+    ? calls[0]
+    : calls.find(({ event: e }) => e.end > now || e.start >= now)
+  const prep = briefing ? calls.slice(1) : calls
+  const sources = (links: Link[]) => <Links links={links} open={open} />
+  function row(
+    item: Copy,
+    index: number,
+    labels: string[] = [],
+    invoice = false,
+  ) {
+    const body = prose(item.text, labels)
+    return (
+      <div key={index} className="ls-copy" data-daily-id={item.id}>
+        {body && <p>{invoice ? invoiceLines(body) : body}</p>}
+        {sources(item.links)}
+      </div>
+    )
+  }
+  function headingId(items: Item[], labels: string[]) {
+    return items.find((i) => !i.links.length && !prose(i.text, labels))?.id
+  }
+  function story(
+    items: Item[],
+    fallback: Copy,
+    labels: string[],
+    invoice = false,
+  ) {
+    return items.length ? (
+      <>
+        {items.map((item, i) =>
+          item.id === headingId(items, labels)
+            ? null
+            : row(item, i, labels, invoice),
+        )}
+        {sources(extra(items, fallback.links))}
+      </>
+    ) : (
+      row(fallback, 0, labels, invoice)
+    )
+  }
+  function eventLabels(e: Edition['events'][number]) {
+    const start = clock(e.start)
+    const range = e.start === e.end ? start : start + '–' + clock(e.end)
+    return [e.title, range, start, e.title]
+  }
+  function notes({ original: e, items }: (typeof schedule)[number]) {
+    return story(items, { text: e.note, links: e.links }, eventLabels(e))
+  }
+  const briefs = {
+    attention: [...rows('attention'), ...(briefing?.attention ?? [])],
+    watch: [...rows('watch'), ...(briefing?.watch ?? [])],
+    news: [...rows('news'), ...(briefing?.news ?? [])],
+    tomorrow: rows('tomorrow'),
+    today: rows('today'),
+    household,
+  }
+  const titles = {
+    front: 'Today',
+    timeline: 'Schedule',
+    attention: 'Needs your attention',
+    calls: familyOwner ? 'Call prep' : 'Event prep',
+    tomorrow: briefing ? 'Looking ahead' : 'Prep for ' + tomorrow,
+    bench: feature.label.split(' · ')[0] || 'Feature',
+    watch: 'I’ve got this',
+    news: 'Worth knowing',
+    household: 'Household updates',
+    delivery: 'Delivery watch',
+    today: 'Today’s actions',
+    traffic: 'Site traffic',
+    accounts: 'Account balances',
+    business: 'Business',
+  }
+  function brief(key: keyof typeof briefs) {
+    const items = briefs[key]
+    return items.length ? (
+      <section id={'ls-' + key} tabIndex={-1} className="ls-column-story">
+        <h2>{titles[key]}</h2>
+        {items.map((item, i) => row(item, i))}
+      </section>
+    ) : null
+  }
+  const shipments = (list: typeof delivery.scans) =>
+    list.map(({ title, url, stamp }, i) => (
+      <div key={i} className="ls-copy">
+        {sources([{ label: title, url }])} <small>{stamp}</small>
+      </div>
+    ))
+  const provisional =
+    dailyRecord?.status === 'complete'
+      ? null
+      : dailyRecord?.status === 'ledger_changed'
+        ? 'Task list changed since this edition'
+        : dailyRecord?.status === 'partial'
+          ? 'Some sources unavailable'
+          : dailyRecord
+            ? 'Changes unverified'
+            : 'Daily coverage unavailable'
+  const gaps =
+    !edition.finance?.accounts.length ||
+    !edition.traffic?.sites.length ||
+    provisional ||
+    /incomplete|unavailable|partial/i.test(edition.coverage)
+  return (
+    <article
+      className="ls-gazette"
+      aria-label={pretty + ' edition'}
+      data-date={date}
+    >
+      <header className={frame ? 'ls-mast ls-mast-framed' : 'ls-mast'}>
+        {stone ? (
+          <div
+            className="ls-stone"
+            style={frame && { background: frame.glow }}
+          >
+            <img
+              key={stone.jpeg}
+              alt={stone.label + ' · ' + stone.id}
+              src={'data:image/jpeg;base64,' + stone.jpeg}
+              onError={() => setFailedPhoto(stone.jpeg)}
+              style={frame ? {
+                width: frame.width,
+                transform: frame.transform,
+                clipPath: frame.clipPath,
+              } : {
+                width: stone.zoom * 100 + '%',
+                transform: 'translate(-' + stone.x + '%,-' + stone.y + '%)',
+              }}
+            />
+          </div>
+        ) : art.masthead && (
+          <img
+            key={art.masthead}
+            onError={(e) => { e.currentTarget.hidden = true }}
+            src={art.masthead}
+            alt=""
+          />
+        )}
+        <div>
+          <p className="ls-flag">Morning briefing</p>
+          <h1>Today’s Telemetry</h1>
+        </div>
+        <time dateTime={date}>{pretty}</time>
+      </header>
+      <nav aria-label="In this edition">
+        {Object.entries(titles).map(([key, title]) => {
+          if (
+            (key === 'calls' && !prep.length) ||
+            (key in briefs && !briefs[key as keyof typeof briefs].length)
+          )
+            return null
+          return (
+            <button
+              type="button"
+              key={key}
+              onClick={(e) => {
+                const target = e.currentTarget
+                  .closest('article')
+                  ?.querySelector<HTMLElement>('#ls-' + key)
+                if (target) {
+                  target.tabIndex = -1
+                  target.focus({ preventScroll: true })
+                  target.scrollIntoView?.({ block: 'start' })
+                }
+              }}
+            >
+              {title}
+            </button>
+          )
+        })}
+        {edition.dailyUrl &&
+          sources([{ label: 'Open Daily', url: edition.dailyUrl }])}
+      </nav>
+      <div className="ls-spread">
+        <div>
+          <header id="ls-front" tabIndex={-1}>
+            {briefing && now >= 720 && (
+              <p className="ls-flag">Morning edition · Revised</p>
+            )}
+            <h2>{edition.headline}</h2>
+            {next && (
+              <>
+                <div className="ls-first">
+                  <div>
+                    {clock(next.event.start).split(' ')[0]}{' '}
+                    <small>{clock(next.event.start).slice(-2)}</small>
+                  </div>
+                  <div>
+                    <p className="ls-flag">
+                      {briefing
+                        ? familyOwner
+                          ? 'First call'
+                          : 'First event'
+                        : next.event.start <= now && next.event.end > now
+                          ? 'Underway at update'
+                          : 'Up next'}{' '}
+                      · {next.event.owner}
+                    </p>
+                    <h3
+                      data-daily-id={
+                        briefing
+                          ? headingId(next.items, eventLabels(next.event))
+                          : undefined
+                      }
+                    >
+                      {next.event.title}
+                    </h3>
+                  </div>
+                </div>
+                {briefing
+                  ? notes(next)
+                  : sources(extra(next.items, next.original.links))}
+              </>
+            )}
+            {edition.dek.split(/\r?\n(?:[ \t]*\r?\n)+/).map((p, i) => (
+              <p className="ls-dek" key={i}>
+                {p}
+              </p>
+            ))}
+          </header>
+          <div id="ls-timeline" tabIndex={-1}>
+            <Timeline
+              edition={{ ...edition, events: schedule.map((c) => c.event) }}
+              open={open}
+            />
+            {schedule
+              .filter((c) => c.event.owner === familyOwner)
+              .flatMap((c) => c.items)
+              .map((item, i) => row(item, i))}
+          </div>
+          {brief('attention')}
+          {prep.length > 0 && (
+            <section id="ls-calls" tabIndex={-1} className="ls-column-story">
+              <h2>{titles.calls}</h2>
+              {prep.map((c) => (
+                <article key={c.index} className="ls-prep">
+                  <div>
+                    {clock(c.event.start)}
+                    {c.event.end !== c.event.start && (
+                      <small>to {clock(c.event.end)}</small>
+                    )}
+                  </div>
+                  <div>
+                    <p className="ls-flag">{c.event.owner}</p>
+                    <h3
+                      data-daily-id={headingId(c.items, eventLabels(c.event))}
+                    >
+                      {c.event.title}
+                    </h3>
+                    {notes(c)}
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+          {brief('tomorrow')}
+        </div>
+        <div>
+          <section id="ls-bench" tabIndex={-1}>
+            {prose(feature.label, [feature.title]) && (
+              <p className="ls-flag">{feature.label}</p>
+            )}
+            {feature.image === 'spinel' && art.spinel && (
+              <img
+                onLoad={(e) => {
+                  e.currentTarget.hidden = false
+                }}
+                onError={(e) => {
+                  e.currentTarget.hidden = true
+                }}
+                src={art.spinel}
+                alt="Blue spinel before setting"
+              />
+            )}
+            <h2
+              data-daily-id={headingId(rows('feature'), [
+                feature.label,
+                feature.title,
+              ])}
+            >
+              {feature.title}
+            </h2>
+            {story(rows('feature'), feature, [feature.label, feature.title])}
+          </section>
+          {brief('watch')}
+          {brief('news')}
+          {brief('household')}
+          <section id="ls-delivery" tabIndex={-1} className="ls-column-story">
+            <p className="ls-flag ls-gold">Delivery watch</p>
+            <h2>
+              {rows('delivery').length || delivery.scans.length
+                ? 'Out for delivery'
+                : 'No active carrier scans'}
+            </h2>
+            {dailyRecord
+              ? rows('delivery').map((item, i) => row(item, i))
+              : shipments(delivery.scans)}
+            {!dailyRecord && delivery.note && <p>{delivery.note}</p>}
+            {(rows('estimate').length > 0 || delivery.estimates.length > 0) && (
+              <h3 className="ls-flag">
+                {briefing ? 'Awaiting confirmation' : 'Estimate only'}
+              </h3>
+            )}
+            {rows('estimate').map((item, i) => row(item, i))}
+            {shipments(delivery.estimates)}
+          </section>
+          {brief('today')}
+        </div>
+      </div>
+      <Readouts edition={edition} open={open} />
+      <section id="ls-business" tabIndex={-1} className="ls-column-story">
+        <h2>Business</h2>
+        <div className="ls-desk">
+          {desk.length === 0 && <p>No business updates.</p>}
+          {desk.map((item, i) => (
+            <article key={i}>
+              {prose(item.label, [item.title]) &&
+                !item.title
+                  .toLowerCase()
+                  .startsWith(item.label.toLowerCase() + ' ') && (
+                  <p className="ls-flag">{item.label}</p>
+                )}
+              <h3
+                data-daily-id={headingId(rows('desk:' + i), [
+                  item.label,
+                  item.title,
+                ])}
+              >
+                {item.title}
+              </h3>
+              {story(
+                rows('desk:' + i),
+                item,
+                [item.label, item.title],
+                /\bstripe\b/i.test(item.label + ' ' + item.title),
+              )}
+            </article>
+          ))}
+        </div>
+        <details key={date + asOf} open={!!gaps}>
+          <summary>
+            {gaps ? 'What I couldn’t verify' : 'Sources and last checks'}
+          </summary>
+          {provisional && <p>Provisional · {provisional}</p>}
+          <p>{edition.coverage}</p>
+        </details>
+      </section>
+    </article>
+  )
+}

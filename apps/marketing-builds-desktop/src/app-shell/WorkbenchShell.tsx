@@ -12,6 +12,7 @@ import {
 
 const capabilityLabels: Record<ToolCapability, string> = {
   "local-workspace": "Local workspace",
+  "edition-feed-v1": "Read local editions",
   "file-import": "File import",
   "connector-status": "Connector status",
   "run-history": "Run history",
@@ -22,7 +23,7 @@ const capabilityLabels: Record<ToolCapability, string> = {
   "managed-secure-service-v1": "Managed secure service",
 };
 
-const readyCapabilities = new Set<ToolCapability>(["local-workspace", "run-history", "open_external_url"]);
+const readyCapabilities = new Set<ToolCapability>(["local-workspace", "run-history", "edition-feed-v1", "open_external_url"]);
 
 type WorkbenchShellChildren =
   | ReactNode

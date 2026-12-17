@@ -20,8 +20,8 @@ describe("tool install state", () => {
     expect(state.schemaVersion).toBe(5);
     expect(state.enabledToolIds).toEqual([]);
     expect(getInstalledTools(tools, state)).toEqual([]);
-    expect(getAvailableBundledTools(tools, state).map((tool) => tool.id)).toEqual(["slate"]);
-    expect(getAvailableTools(tools, state).map((tool) => tool.id)).toEqual(["slate", "pulse"]);
+    expect(getAvailableBundledTools(tools, state).map((tool) => tool.id)).toEqual(["slate", "local-space"]);
+    expect(getAvailableTools(tools, state).map((tool) => tool.id)).toEqual(["slate", "pulse", "local-space"]);
   });
 
   it("recovers the shipped apps for an existing version-four shelf reset", () => {
@@ -85,7 +85,7 @@ describe("tool install state", () => {
     });
 
     expect(getInstalledTools(tools, state)).toEqual([]);
-    expect(getAvailableTools(tools, state).map((tool) => tool.id)).toEqual(["slate", "pulse"]);
+    expect(getAvailableTools(tools, state).map((tool) => tool.id)).toEqual(["slate", "pulse", "local-space"]);
   });
 
   it("refuses to install an unpromoted bundled app", () => {
@@ -99,7 +99,7 @@ describe("tool install state", () => {
 
     expect(disabled.workspaceFilesTouched).toBe(false);
     expect(getInstalledTools(tools, disabled.state)).toEqual([]);
-    expect(getAvailableBundledTools(tools, disabled.state).map((tool) => tool.id)).toEqual(["slate"]);
+    expect(getAvailableBundledTools(tools, disabled.state).map((tool) => tool.id)).toEqual(["slate", "local-space"]);
   });
 
   it("allows a ready external app launcher to be installed", () => {
@@ -108,7 +108,7 @@ describe("tool install state", () => {
 
     expect(installed.workspaceFilesTouched).toBe(false);
     expect(getInstalledTools(tools, installed.state).map((tool) => tool.id)).toEqual(["pulse"]);
-    expect(getAvailableTools(tools, installed.state).map((tool) => tool.id)).toEqual(["slate"]);
+    expect(getAvailableTools(tools, installed.state).map((tool) => tool.id)).toEqual(["slate", "local-space"]);
   });
 
   it("allows a ready bundled tool to be installed without touching its private workspace", () => {
@@ -117,7 +117,7 @@ describe("tool install state", () => {
 
     expect(installed.workspaceFilesTouched).toBe(false);
     expect(getInstalledTools(tools, installed.state).map((tool) => tool.id)).toEqual(["slate"]);
-    expect(getAvailableTools(tools, installed.state).map((tool) => tool.id)).toEqual(["pulse"]);
+    expect(getAvailableTools(tools, installed.state).map((tool) => tool.id)).toEqual(["pulse", "local-space"]);
   });
 
   it("resets only namespaced local UI state for one tool", () => {

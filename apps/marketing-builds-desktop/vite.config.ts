@@ -41,10 +41,49 @@ function slatePreviewPlugin(slateRoot?: string): Plugin {
   };
 }
 
+// Check emitted modules, not just filenames. A manual chunk can pull shared
+// dependencies into a dynamic entry and cause the shell to load it eagerly.
+function verifyDeferredReader(): Plugin {
+  return {
+    name: "verify-deferred-reader",
+    apply: "build",
+    enforce: "post",
+    generateBundle: {
+      order: "post",
+      handler(_, bundle) {
+        const html = bundle["index.html"];
+        const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
+        const reader = chunks.find((chunk) => chunk.facadeModuleId?.endsWith("/packages/local-space/view.tsx"));
+        if (html?.type !== "asset" || !reader || !reader.isDynamicEntry) {
+          this.error("Expected a dynamic Local Space entry and Workshop HTML.");
+        }
+
+        const initial = new Set<string>();
+        const visit = (name: string) => {
+          if (initial.has(name)) return;
+          initial.add(name);
+          const file = bundle[name];
+          if (file?.type === "chunk") file.imports.forEach(visit);
+        };
+        for (const chunk of chunks) {
+          if (chunk.isEntry || String(html.source).includes(chunk.fileName)) visit(chunk.fileName);
+        }
+        for (const chunk of chunks) {
+          if (!chunk.moduleIds.some((id) => id.includes("/packages/local-space/") && !id.endsWith("/declaration.ts"))) continue;
+          if (initial.has(chunk.fileName)) this.error("Workshop loads Local Space code before selection.");
+          chunk.viteMetadata?.importedCss.forEach((css) => {
+            if (String(html.source).includes(css)) this.error("Workshop preloads Local Space styles.");
+          });
+        }
+      },
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const environment = loadEnv(mode, configDir, "");
   return {
-    plugins: [react(), tailwindcss(), slatePreviewPlugin(environment.SLATE_PREVIEW_ROOT)],
+    plugins: [react(), tailwindcss(), slatePreviewPlugin(environment.SLATE_PREVIEW_ROOT), verifyDeferredReader()],
     clearScreen: false,
     server: {
       host: "127.0.0.1",
@@ -58,6 +97,11 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
+          chunkFileNames(chunk) {
+            return chunk.facadeModuleId?.endsWith("/packages/local-space/view.tsx")
+              ? "assets/plugin-local-space-[hash].js"
+              : "assets/[name]-[hash].js";
+          },
           manualChunks(id) {
             if (id.includes("node_modules/slate-core/")) return "plugin-slate";
             if (id.includes("node_modules/@marketing-builds/pulse/")) return "plugin-pulse";

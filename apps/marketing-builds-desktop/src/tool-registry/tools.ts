@@ -1,4 +1,4 @@
-import { BellRing, FileText, ListTodo, Megaphone as MegaphoneIcon } from "lucide-react";
+import { BellRing, Newspaper, FileText, ListTodo, Megaphone as MegaphoneIcon } from "lucide-react";
 import { getToolManifest } from "./toolManifest";
 import type { RecentWorkspace, ToolDefinition } from "./types";
 
@@ -29,6 +29,13 @@ export const tools: ToolDefinition[] = [
     icon: BellRing,
     logoVariant: "pulse",
     installMode: "external",
+    defaultInstalled: false,
+  },
+  {
+    ...getRequiredToolManifest("local-space"),
+    icon: Newspaper,
+    logoVariant: "local-space",
+    installMode: "bundled",
     defaultInstalled: false,
   },
 ];

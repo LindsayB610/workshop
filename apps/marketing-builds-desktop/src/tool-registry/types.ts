@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 
 export type ToolCapability =
   | "local-workspace"
+  | "edition-feed-v1"
   | "file-import"
   | "connector-status"
   | "run-history"
@@ -18,7 +19,7 @@ export type ToolRoute = {
   sectionId?: string;
 };
 
-export type ToolLogoVariant = "redline" | "megaphone" | "pulse" | "slate";
+export type ToolLogoVariant = "redline" | "megaphone" | "pulse" | "slate" | "local-space";
 
 export type ToolInstallMode = "bundled" | "external";
 

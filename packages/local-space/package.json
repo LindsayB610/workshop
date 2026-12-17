@@ -1,0 +1,17 @@
+{
+  "name": "@workshop/local-space",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./declaration": "./declaration.ts",
+    "./view": "./view.tsx"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.11.1"
+  },
+  "peerDependencies": {
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  }
+}

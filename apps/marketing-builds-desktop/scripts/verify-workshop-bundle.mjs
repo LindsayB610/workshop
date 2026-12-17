@@ -16,6 +16,7 @@ export function verifyWorkshopBundle(assetsDir) {
   findSingle(files, /^plugin-pulse-.*\.js$/, "deferred Pulse plugin");
   findSingle(files, /^plugin-slate-.*\.js$/, "deferred Slate plugin");
 
+  findSingle(files, /^plugin-local-space-.*\.js$/, "deferred Local Space plugin");
   const shellBytes = statSync(path.join(assetsDir, shellBundle)).size;
   const maxShellBytes = 500_000;
   if (shellBytes > maxShellBytes) {

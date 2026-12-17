@@ -1,3 +1,4 @@
+import { workshopPluginDeclaration as localSpace } from "@workshop/local-space/declaration";
 import type { ToolManifest } from "./types";
 import { workshopPluginDeclaration as pulsePluginDeclaration } from "@marketing-builds/pulse/workshop-plugin";
 import { workshopPluginDeclaration } from "slate-core";
@@ -83,6 +84,16 @@ export const toolManifests: ToolManifest[] = [
     status: "planned",
     runtime: { kind: "bridge-cli", entryPoint: "@megaphone/core/bridgeCli" },
     privateWorkspace: { kind: "client-index", requiredFields: ["workspace.yaml", "client.yaml"] },
+  },
+  {
+    ...localSpace,
+    defaultWorkspaceRoot: "",
+    routes: [...localSpace.routes],
+    requiredLocalCapabilities: [...localSpace.requiredLocalCapabilities],
+    dataRoots: [...localSpace.dataRoots],
+    importActions: [...localSpace.importActions],
+    exportActions: [...localSpace.exportActions],
+    privateWorkspace: { ...localSpace.privateWorkspace, requiredFields: [...localSpace.privateWorkspace.requiredFields] },
   },
 ];
 

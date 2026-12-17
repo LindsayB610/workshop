@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+mod editions;
 #[cfg(desktop)]
 mod window_state;
 
@@ -3400,6 +3402,18 @@ pub fn run() {
             watchers: Mutex::new(HashMap::new()),
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "macos")]
+            editions::open_edition_session,
+            #[cfg(target_os = "macos")]
+            editions::close_edition_session,
+            #[cfg(target_os = "macos")]
+            editions::list_editions,
+            #[cfg(target_os = "macos")]
+            editions::read_edition,
+            #[cfg(target_os = "macos")]
+            editions::read_edition_art,
+            #[cfg(target_os = "macos")]
+            editions::read_edition_family,
             megaphone_create_post_package,
             megaphone_create_ai_post_package,
             megaphone_clear_ai_credential,

@@ -1,0 +1,18 @@
+export const workshopPluginDeclaration = {
+  contractVersion: 1,
+  id: "local-space",
+  displayName: "Local Space",
+  description: "Read the latest morning gazette and revisit past editions offline.",
+  docsPath: "/docs/tools/local-space.md",
+  workspaceRequirement: "Reads verified editions on this Mac. No folder setup required.",
+  uninstallSafetyCopy: "Your saved editions stay on this Mac.",
+  routes: [{ id: "edition", label: "Edition", path: "/local-space/edition" }],
+  navigationMode: "plugin",
+  requiredLocalCapabilities: ["edition-feed-v1", "open_external_url"],
+  dataRoots: [],
+  importActions: [],
+  exportActions: [],
+  status: "ready",
+  runtime: { kind: "native-bridge", entryPoint: "open_edition_session" },
+  privateWorkspace: { kind: "connection", requiredFields: [] },
+} as const;

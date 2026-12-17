@@ -27,13 +27,14 @@ export function parseArgs(argv) {
 }
 
 export function buildLatestJson(options) {
+  const updaterOnly = options["updater-only"] === "true";
   const required = [
     "version",
     "platform",
     "artifact",
     "signature-file",
     "app-bundle",
-    "dmg",
+    ...(updaterOnly ? [] : ["dmg"]),
     "base-url",
   ];
   const missing = required.filter((key) => !options[key]);
@@ -45,9 +46,10 @@ export function buildLatestJson(options) {
   const artifactPath = resolve(options.artifact);
   const signaturePath = resolve(options["signature-file"]);
   const appBundlePath = resolve(options["app-bundle"]);
-  const dmgPath = resolve(options.dmg);
+  const artifacts = [artifactPath, signaturePath, appBundlePath];
+  if (!updaterOnly) artifacts.push(resolve(options.dmg));
 
-  for (const path of [artifactPath, signaturePath, appBundlePath, dmgPath]) {
+  for (const path of artifacts) {
     if (!existsSync(path)) {
       throw new Error(`Required release artifact does not exist: ${path}`);
     }

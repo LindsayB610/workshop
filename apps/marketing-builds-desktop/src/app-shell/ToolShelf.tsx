@@ -214,7 +214,7 @@ function ToolChiclet({
           </a>
           <p className="tool-workspace-menu-summary">
             {isToolConfigured ? (
-              "Private configuration is selected and managed inside this tool."
+              tool.workspaceRequirement
             ) : (
               <>
                 {workspaceSelection.mode === "external" ? "Private root" : "Demo root"}:{" "}

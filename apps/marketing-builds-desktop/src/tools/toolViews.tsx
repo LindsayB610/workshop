@@ -42,6 +42,7 @@ export function lazyExternalToolView(
 const LazyRedlineView = lazy(async () => ({ default: (await import("./redline/RedlineTool")).RedlineTool }));
 
 const toolViewById: Record<string, ComponentType<ToolViewProps>> = {
+  "local-space": lazyExternalToolView(() => import("@workshop/local-space/view")),
   megaphone: MegaphoneTool,
   pulse: lazyExternalToolView(() => import("@marketing-builds/pulse/workshop-plugin")),
   redline: function LazyRedlineTool(props) {

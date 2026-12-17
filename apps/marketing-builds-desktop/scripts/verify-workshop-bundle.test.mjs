@@ -20,6 +20,7 @@ describe("Workshop bundle budget", () => {
       "index-demo.js": 499_999,
       "plugin-pulse-demo.js": 1,
       "plugin-slate-demo.js": 1,
+      "plugin-local-space-demo.js": 1,
     });
     expect(verifyWorkshopBundle(fixture.assets)).toEqual({ shellBytes: 499_999, maxShellBytes: 500_000 });
     await rm(fixture.root, { recursive: true, force: true });
@@ -36,6 +37,7 @@ describe("Workshop bundle budget", () => {
       "index-demo.js": 500_001,
       "plugin-pulse-demo.js": 1,
       "plugin-slate-demo.js": 1,
+      "plugin-local-space-demo.js": 1,
     });
     expect(() => verifyWorkshopBundle(fixture.assets)).toThrow("Initial Workshop shell is 500001 bytes");
     await rm(fixture.root, { recursive: true, force: true });

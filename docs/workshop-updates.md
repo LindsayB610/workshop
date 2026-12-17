@@ -51,40 +51,26 @@ key in `tauri.conf.json` must match the private key stored in
 
 ## Publish From GitHub Actions
 
-Use the `Release Workshop` workflow when publishing a signed Workshop update.
-It always publishes the Tauri-signed updater payload when the updater and
-Netlify secrets are present. If the Apple public-installer credentials are also
-complete, the same run additionally signs, notarizes, and publishes the public
-DMG. Missing Apple credentials do not block a normal in-app update and never
-produce an unsigned public installer.
-It is intentionally manual-dispatch so a desktop update is always an explicit
-release action.
+Run `Release Workshop` manually. A push to `main` never publishes an update.
 
-Required inputs:
+- `notes` is required and appears in the updater.
+- `version` optionally overrides the next patch after the live manifest.
+- `updater_only` defaults to `false`. Select it to update existing installations
+  without a new public installer. This still publishes to everyone on the
+  production update feed.
 
-- `version`: the Workshop version to publish, such as `0.2.0`
-- `notes`: release notes shown in the updater
+Both modes run release checks, build the app, and publish the Tauri-signed
+archive, signature, and manifest to Netlify. With `updater_only=true`, the
+workflow signs and verifies the app with Developer ID when those credentials
+are complete, even if notarization is unavailable. It skips DMG creation,
+notarization, and GitHub Release publication. The previous GitHub installer
+remains available. The new Netlify deployment contains no DMG.
 
-The workflow:
-
-1. Installs dependencies on macOS.
-2. Bumps the Workshop package, Tauri, Cargo, and UI version metadata.
-3. Runs tests and typecheck.
-4. Builds the Developer ID-signed Tauri bundle with Hardened Runtime.
-5. Notarizes and staples the Apple Silicon DMG, then verifies it with macOS
-   tooling.
-6. Generates `latest.json`.
-7. Deploys the update payload to Netlify.
-8. Creates a GitHub `vX.Y.Z` release with the notarized
-   `Workshop-aarch64.dmg` and checksum.
-9. Uploads signed update artifacts and diagnostics to the workflow run.
-
-The public Workshop repo does not publish desktop updates automatically on every
-push to `main`. Use manual workflow dispatch for intentional releases. Before
-Apple credentials are configured, the workflow publishes only the signed
-updater payload. With those credentials, it also creates the public GitHub
-Release. A public-installer release fails before GitHub Release creation if
-signing, notarization, stapling, validation, or updater deployment fails.
+By default, the workflow also builds and checks the DMG. With complete Apple
+credentials it signs the app and DMG, notarizes and staples the DMG, then
+publishes the installer and checksum on GitHub after updater deployment.
+Incomplete Apple credentials retain the existing fallback without a GitHub
+Release. A failed notarization stops the default run before deployment.
 
 ## Build A Signed Release
 

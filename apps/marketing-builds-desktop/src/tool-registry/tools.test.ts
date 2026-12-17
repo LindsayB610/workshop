@@ -15,6 +15,7 @@ describe("tool registry", () => {
       "pulse",
       "redline",
       "megaphone",
+      "local-space",
     ]);
 
     expect(getToolManifest("redline")).toMatchObject({
@@ -53,7 +54,7 @@ describe("tool registry", () => {
     expect(getToolManifest("slate")?.navigationMode).toBe("plugin");
     expect(
       toolManifests
-        .filter((manifest) => !["slate", "pulse"].includes(manifest.id))
+        .filter((manifest) => !["slate", "pulse", "local-space"].includes(manifest.id))
         .every((manifest) => manifest.navigationMode === "host"),
     ).toBe(true);
   });
@@ -179,6 +180,21 @@ describe("tool registry", () => {
     expect(tool?.dataRoots).toEqual([]);
     expect(tool?.importActions).toEqual([]);
     expect(tool?.exportActions).toEqual([]);
+  });
+
+  it("offers Local Space without a workspace or file access", () => {
+    expect(getToolById("local-space")).toMatchObject({
+      status: "ready",
+      defaultInstalled: false,
+      installMode: "bundled",
+      logoVariant: "local-space",
+      navigationMode: "plugin",
+      defaultWorkspaceRoot: "",
+      dataRoots: [],
+      runtime: { kind: "native-bridge", entryPoint: "open_edition_session" },
+      requiredLocalCapabilities: ["edition-feed-v1", "open_external_url"],
+      privateWorkspace: { kind: "connection", requiredFields: [] },
+    });
   });
 
   it("keeps tool data roots isolated", () => {

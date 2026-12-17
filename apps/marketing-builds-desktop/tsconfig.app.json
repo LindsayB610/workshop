@@ -17,5 +17,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src"]
+  "include": ["src", "../../packages/local-space/*.ts", "../../packages/local-space/*.tsx"]
 }

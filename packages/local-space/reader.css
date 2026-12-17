@@ -1,0 +1,47 @@
+.ls-reader {
+  min-width: 0;
+  width: 100%;
+  color: #f6f4ef;
+  background: #101011;
+  overflow-wrap: anywhere;
+}
+.ls-controls, .ls-status, .ls-reader > [role="alert"] {
+  padding: .75rem clamp(.75rem, 3vw, 2rem);
+  font: 400 .875rem/1.5 Inter, "Space Grotesk", sans-serif;
+}
+.ls-controls {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  border-bottom: 1px solid #39393b;
+}
+.ls-controls summary { color: #ccc; cursor: pointer; }
+.ls-status:empty { display: none; }
+.ls-controls :is(button, select) {
+  max-width: 100%;
+  color: inherit;
+  background: #232326;
+  border: 1px solid #767678;
+  border-radius: 6px;
+  padding: .45rem .65rem;
+  font: inherit;
+  cursor: pointer;
+}
+.ls-controls :focus-visible { outline: 2px solid #ffdd00; }
+.ls-status p, .ls-reader > [role="alert"] { margin: .25rem 0; color: #ffdf86; }
+.ls-reader .ls-provisional {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0;
+  padding: .5rem clamp(.75rem, 3vw, 2rem);
+  font: 500 .875rem/1.4 Inter, sans-serif;
+  color: #ffdf86;
+  background: #171617;
+  border-bottom: 1px solid #39393b;
+}
+.ls-reader .ls-provisional ~ .ls-gazette :is([id], button, summary) {
+  scroll-margin-top: 5rem;
+}
+.ls-reader .ls-provisional ~ .ls-gazette nav { top: 4rem; max-height: calc(100vh - 5rem); }

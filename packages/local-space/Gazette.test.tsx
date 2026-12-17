@@ -1,0 +1,249 @@
+import { render, fireEvent, within } from '@testing-library/react'
+import { it, expect, vi } from 'vitest'
+import { stoneFrame } from './stoneFrames'
+import { Gazette } from './Gazette'
+import type { Edition } from './model'
+
+vi.mock('./stoneFrames', () => ({ stoneFrame: vi.fn() }))
+
+const link = { label: 'Read notes', url: 'https://example.org/notes' }
+const event = {
+  owner: 'Studio',
+  title: 'Review',
+  start: 600,
+  end: 630,
+  note: 'Old prep',
+  links: [link],
+}
+const base: Edition = {
+  date: '2026-01-05',
+  phase: 'delivery',
+  asOf: '2026-01-05T17:00:00Z',
+  headline: 'Hello',
+  dek: 'Lead copy',
+  familyOwner: 'Home',
+  familyNote: 'None',
+  events: [],
+  feature: {
+    title: 'Bench',
+    label: 'Feature',
+    text: 'Feature copy',
+    links: [],
+    image: 'spinel',
+  },
+  delivery: { scans: [], estimates: [] },
+  desk: [],
+  coverage: 'Partial',
+  finance: null,
+  traffic: null,
+}
+it('places each edited item once, resolves event indices before sort and keeps evidence distinct', () => {
+  const items = [
+    'later',
+    'early',
+    'family',
+    'house',
+    'scan',
+    'eta',
+    'next',
+    'feature',
+    'desk',
+    'action',
+  ].map((id, i) => ({
+    id,
+    kind:
+      (
+        { scan: 'delivery', eta: 'estimate', next: 'tomorrow' } as Record<
+          string,
+          string
+        >
+      )[id] ?? 'today',
+    text: i === 0 ? 'Old prep' : 'Report ' + id,
+    links: i === 0 ? [link] : [],
+  }))
+  const edition: Edition = {
+    ...base,
+    briefing: { news: [{ text: 'Supplement', links: [] }] },
+    events: [
+      event,
+      { ...event, title: 'Standup', start: 540, end: 560, links: [] },
+      { ...event, owner: 'Home', title: 'Bus', start: 510, links: [] },
+    ],
+    desk: [
+      { label: 'Stripe', title: 'Invoices', text: 'Report desk', links: [] },
+    ],
+    dailyRecord: {
+      date: base.date,
+      digest: 'a'.repeat(64),
+      items,
+      status: 'complete',
+    },
+    placements: {
+      later: 'event:0',
+      early: 'event:1',
+      family: 'family',
+      house: 'household',
+      feature: 'feature',
+      desk: 'desk:0',
+    },
+    display: { later: 'New prep', desk: 'Paid. Past due.' },
+  }
+  const open = vi.fn()
+  const { container, getByText, getByRole } = render(
+    <Gazette edition={edition} art={{}} open={open} />,
+  )
+  const section = (id: string) =>
+    container.querySelector<HTMLElement>('#ls-' + id)!
+  expect(
+    Array.from(container.querySelectorAll('[data-daily-id]'), (n) =>
+      n.getAttribute('data-daily-id'),
+    ).sort(),
+  ).toEqual(items.map((i) => i.id).sort())
+  expect(section('front').textContent).toContain('Standup')
+  expect(section('front').textContent).toContain('Report early')
+  expect(section('calls').textContent).toContain('New prep')
+  expect(section('timeline').textContent).toContain('New prep')
+  expect(section('household').nextElementSibling).toBe(section('delivery'))
+  expect(section('delivery').textContent).toMatch(
+    /Out for delivery.*Report scan.*Awaiting confirmation.*Report eta/,
+  )
+  expect(section('business').querySelectorAll('.ls-invoice-line')).toHaveLength(
+    2,
+  )
+  expect(section('attention').textContent).toContain('Report action')
+  getByText('Supplement')
+  fireEvent.click(within(section('calls')).getByText(link.label))
+  expect(open).toHaveBeenCalledWith(link.url)
+  fireEvent.click(getByRole('button', { name: 'Call prep' }))
+  expect(document.activeElement).toBe(section('calls'))
+  expect(event.note).toBe('Old prep')
+})
+it('omits vacant sections, suppresses repeated family notes and hides failed art', () => {
+  const { container, getByAltText, rerender } = render(
+    <Gazette
+      edition={{
+        ...base,
+        events: [{ ...event, owner: 'Home' }],
+        familyNote: event.note,
+      }}
+      art={{ spinel: 'data:image/jpeg;base64,AA==' }}
+      open={vi.fn()}
+    />,
+  )
+  expect(
+    container.querySelector(
+      '#ls-household,#ls-watch,#ls-calls,#ls-news,#ls-attention',
+    ),
+  ).toBeNull()
+  const img = getByAltText(/spinel/)
+  fireEvent.error(img)
+  expect(img.hidden).toBe(true)
+  rerender(
+    <Gazette
+      edition={{
+        ...base,
+        familyNote: 'Gate repair',
+        delivery: {
+          scans: [],
+          estimates: [{ title: 'Box', stamp: 'Expected', url: link.url }],
+        },
+      }}
+      art={{}}
+      open={vi.fn()}
+    />,
+  )
+  expect(container.querySelector('#ls-household')?.textContent).toContain(
+    'Gate repair',
+  )
+  expect(container.querySelector('#ls-delivery')?.textContent).toContain(
+    'Estimate only',
+  )
+})
+it('uses neutral event labels without a family role and marks a title-only item on its heading', () => {
+  const edition: Edition = {
+    ...base,
+    familyOwner: undefined,
+    briefing: {},
+    events: [{ ...event, title: 'Pickup', note: 'Pickup', links: [] }, event],
+    dailyRecord: {
+      date: base.date,
+      digest: 'a'.repeat(64),
+      status: 'partial',
+      items: [{ id: 'point', kind: 'today', text: 'Pickup', links: [] }],
+    },
+    placements: { point: 'event:0' },
+  }
+  const { container } = render(
+    <Gazette edition={edition} art={{}} open={vi.fn()} />,
+  )
+  expect(container.querySelector('#ls-front')?.textContent).toContain(
+    'First event',
+  )
+  expect(container.querySelector('#ls-calls h2')?.textContent).toBe(
+    'Event prep',
+  )
+  expect(container.querySelectorAll('[data-daily-id]')).toHaveLength(1)
+  expect(
+    container.querySelector('h3[data-daily-id="point"]')?.textContent,
+  ).toBe('Pickup')
+  expect(
+    container.querySelector('#ls-business details')?.textContent,
+  ).toContain('Provisional')
+})
+it('keeps a point event at update time upcoming with its join link in the legacy lead', () => {
+  const { container } = render(
+    <Gazette
+      edition={{ ...base, events: [{ ...event, start: 540, end: 540 }] }}
+      art={{}}
+      open={vi.fn()}
+    />,
+  )
+  expect(container.querySelector('#ls-front')?.textContent).toMatch(
+    /Up next.*Read notes/,
+  )
+})
+it('uses the dated stone in place of the fallback and resets for old editions',()=>{
+ const stone={id:'GEM-123',label:'Topaz',jpeg:'/9j//9k=',x:50,y:40,zoom:3}
+ const show=(edition: Edition)=><Gazette edition={edition} art={{masthead:'default.webp'}} open={vi.fn()}/>
+ const {container,rerender}=render(show({...base,stone}))
+ const img=()=>container.querySelector('.ls-mast img')!
+ expect(img().getAttribute('src')).toBe('data:image/jpeg;base64,'+stone.jpeg)
+ expect(img().getAttribute('alt')).toContain(stone.id)
+ fireEvent.error(img())
+ expect(img().getAttribute('src')).toBe('default.webp')
+ rerender(show(base))
+ expect(img().getAttribute('src')).toBe('default.webp')
+})
+
+it('frames only recognized photos and clears the silhouette after a decode error', () => {
+  const stone = { id: 'GEM-123', label: 'Topaz', jpeg: 'AAAA', x: 45, y: 30, zoom: 3 }
+  const frame = {
+    width: '244px',
+    transform: 'translate(-45%, -50%)',
+    clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
+    glow: 'plum',
+  }
+  vi.mocked(stoneFrame).mockImplementation(jpeg => jpeg === stone.jpeg ? frame : undefined)
+  const show = (jpeg: string) => (
+    <Gazette edition={{ ...base, stone: { ...stone, jpeg } }} art={{ masthead: 'default.webp' }} open={vi.fn()} />
+  )
+  const { container, rerender } = render(show(stone.jpeg))
+  const img = () => container.querySelector<HTMLImageElement>('.ls-mast img')!
+  expect(container.querySelector('.ls-mast-framed .ls-stone')).toBe(img().parentElement)
+  expect(img().parentElement?.style.background).toBe(frame.glow)
+  expect(img().style.width).toBe(frame.width)
+  expect(img().style.transform).toBe(frame.transform)
+  expect(img().style.clipPath).toBe(frame.clipPath)
+  fireEvent.error(img())
+  expect(container.querySelector('.ls-mast-framed, .ls-stone')).toBeNull()
+  expect(img().getAttribute('src')).toBe('default.webp')
+  expect(img().alt).toBe('')
+  fireEvent.error(img())
+  expect(img().hidden).toBe(true)
+  rerender(show('BBBB'))
+  expect(img().hidden).toBe(false)
+  expect(img().style.width).toBe('300%')
+  expect(img().style.transform).toBe('translate(-45%,-30%)')
+  expect(img().style.clipPath).toBe('')
+  expect(img().parentElement?.style.background).toBe('')
+})

@@ -2135,6 +2135,7 @@ dependencies = [
  "ed25519-dalek",
  "notify",
  "rand",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
@@ -2145,6 +2146,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "tempfile",
  "url",
 ]
 

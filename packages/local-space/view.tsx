@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { closeSession, openSession, openSource, pacificDay, readIssue } from './bridge'
+import { changes } from './changes'
 import { Gazette } from './Gazette'
 import './reader.css'
 
@@ -9,9 +10,27 @@ const shortDate = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', d
 const stamp = (date: Date) => shortDate.format(date) + ' · ' + time.format(date) + ' PT'
 type Snapshot = NonNullable<Awaited<ReturnType<typeof readIssue>>>
 
+const checkTime = new Intl.DateTimeFormat('en-US', { timeZone, timeStyle: 'medium' })
+type Issue = NonNullable<Snapshot['issue']>
+
+function difference(before: Issue | undefined, after: Issue) {
+  const a = before?.edition
+  const b = after.edition
+  if (!a || a.date !== b.date) return 'Loaded ' + shortDate.format(new Date(b.date + 'T12:00:00Z'))
+  if (before?.revision === after.revision && a.familyOwner === b.familyOwner) return ''
+  const summary = changes(a, b)
+  if (summary) return summary.replace(/\.$/, '')
+  if (a.familyOwner !== b.familyOwner) return 'Household schedule updated'
+  if (before?.revision !== after.revision) return 'Edition changed · No content changes'
+  return ''
+}
+
 export function WorkshopToolView() {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [selected, setPin] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [click, setClick] = useState(0)
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(true)
   const [failed, setFailed] = useState(false)
   const [linkError, setLinkError] = useState(false)
@@ -25,6 +44,10 @@ export function WorkshopToolView() {
     let disposed = false
     let revision = 0
     let choice = ''
+    let current: Issue | undefined
+    let attempted = false
+    let manual = false
+    let recent = ''
     let session: Promise<string> | undefined
     let timer: number
 
@@ -34,9 +57,22 @@ export function WorkshopToolView() {
       timer = window.setTimeout(checkVisible, 60000 - Date.now() % 60000)
     }
     function checkVisible() {
-      if (!document.hidden) void load()
+      if (!document.hidden && !manual) void load()
     }
-    async function load(next = choice) {
+    async function load(next = choice, trigger: 'check' | 'select' | 'manual' = 'check') {
+      manual = trigger === 'manual'
+      setChecking(manual)
+      if (trigger === 'select') {
+        current = undefined
+        recent = ''
+        setNotice('')
+      }
+      if (manual) {
+        setClick(n => n + 1)
+        setPin('')
+        setNotice('')
+        setLinkError(false)
+      }
       choice = next > pacificDay.format(new Date()) ? '' : next
       if (choice !== next) setPin('')
       const request = ++revision
@@ -51,6 +87,25 @@ export function WorkshopToolView() {
         if (!active()) return
         const result = await readIssue(token, choice, active)
         if (active() && result) {
+          const after = result.issue
+          const previous = current
+          const checked = 'Checked ' + checkTime.format(new Date()) + ' PT'
+          if (!after) {
+            recent = ''
+            setNotice(manual ? checked : '')
+          } else if (previous || manual || (attempted && trigger === 'check')) {
+            const diff = difference(previous, after)
+            if (diff) recent = previous?.edition.date === after.edition.date && !diff.startsWith('Edition changed') ? diff : ''
+            const fallback = result.skipped || result.conflict
+            if (manual || diff) {
+              const unchanged = recent
+                ? 'No newer edition · Last change: ' + recent
+                : 'No newer edition'
+              const message = diff || (fallback ? 'No change to verified copy' : unchanged)
+              setNotice(message + ' · ' + checked)
+            }
+          }
+          current = after
           setSnapshot(result)
           setFailed(false)
         }
@@ -59,16 +114,20 @@ export function WorkshopToolView() {
           const expired = session
           session = undefined
           void expired?.then(closeSession).catch(() => {})
+          setNotice('')
           setFailed(true)
         }
       } finally {
         if (active()) {
+          attempted = true
+          manual = false
+          setChecking(false)
           setBusy(false)
           schedule()
         }
       }
     }
-    refresh.current = load
+    refresh.current = next => next === undefined ? void load('', 'manual') : void load(next, 'select')
     window.addEventListener('focus', checkVisible)
     window.addEventListener('pageshow', checkVisible)
     document.addEventListener('visibilitychange', checkVisible)
@@ -108,16 +167,15 @@ export function WorkshopToolView() {
         {pin && !dates.includes(pin) && <option value={pin}>{pin}</option>}
         {dates.map(date => <option key={date} value={date}>{date}</option>)}
       </select></label>
-      <button type="button" onClick={() => refresh.current()}>Refresh</button>
-      {snapshot && pacificDay.format(snapshot.checked) <= today && <details>
-        <summary>Check details</summary>
-        {edition && <div>Edition as of {stamp(new Date(edition.asOf))}</div>}
-        <div>Last successful local check {stamp(snapshot.checked)}</div>
-      </details>}
+      <button type="button" title="Load the latest verified edition saved on this Mac" disabled={checking} onClick={() => refresh.current()}>Refresh</button>
+      {edition && <span className="ls-edition-time">Edition as of {stamp(new Date(edition.asOf))}</span>}
+      <span className="ls-feedback" role="status" aria-atomic="true">
+        {checking ? 'Checking this Mac…' : !failed && notice && <span key={click}>{notice}</span>}
+      </span>
     </div>
     <div className="ls-status" role="status">
-      {busy && !issue && <p>Checking local editions…</p>}
-      {failed && <p>Local editions unavailable. {issue && 'Showing the last successful read. '}Try Refresh.</p>}
+      {busy && !checking && !issue && <p>Checking local editions…</p>}
+      {failed && !checking && <p>Local editions unavailable. {issue && 'Showing the last successful read. '}Try Refresh.</p>}
       {snapshot?.conflict && <p>Conflicting revisions were excluded.</p>}
       {snapshot?.skipped && <p>Skipped an unreadable, unsupported or unverified revision.</p>}
       {!busy && !failed && !issue && <p>{pin ? 'No verified edition for ' + pin + '.' : 'No verified editions available yet.'}</p>}

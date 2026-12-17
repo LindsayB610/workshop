@@ -16,7 +16,10 @@
   align-items: center;
   border-bottom: 1px solid #39393b;
 }
-.ls-controls summary { color: #ccc; cursor: pointer; }
+.ls-edition-time { color: #ccc; }
+.ls-feedback { color: #ffdc65; }
+.ls-feedback:empty { display: none; }
+.ls-controls button:disabled { cursor: progress; opacity: .75; }
 .ls-status:empty { display: none; }
 .ls-controls :is(button, select) {
   max-width: 100%;
@@ -45,3 +48,7 @@
   scroll-margin-top: 5rem;
 }
 .ls-reader .ls-provisional ~ .ls-gazette nav { top: 4rem; max-height: calc(100vh - 5rem); }
+@media (prefers-reduced-motion: no-preference) {
+  .ls-feedback > span { animation: ls-confirm .7s ease-out; }
+  @keyframes ls-confirm { from { color: white; } to { color: #ffdc65; } }
+}

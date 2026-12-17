@@ -12,6 +12,10 @@ result. Source coverage and outstanding gaps appear at the end of the edition.
 If no editions appear, confirm the publisher has exported a verified issue to
 this Mac. Refresh cannot fetch an issue from the web.
 
-External HTTPS links open on request and may require a network connection.
+Expand a scheduled call to see its join link and any prep materials saved with
+the edition. On macOS, **Join Google Meet** opens a direct room link in the
+Google Meet app installed through Chrome. If Workshop cannot open the app,
+it reports the problem without switching to a browser tab.
+Other external HTTPS links open on request and may require a network connection.
 Return to **Tools** to close the reader. Choose **Disable tool** from its shelf
 menu to hide it. Your local archive stays intact.

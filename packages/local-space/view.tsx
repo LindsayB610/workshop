@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { closeSession, openSession, openSource, pacificDay, readIssue } from './bridge'
+import { closeSession, MeetUnavailable, openSession, openSource, pacificDay, readIssue } from './bridge'
 import { Gazette } from './Gazette'
 import './reader.css'
 
@@ -18,11 +18,12 @@ export function WorkshopToolView() {
   const checking = feedback === 'Checking…'
   const [busy, setBusy] = useState(true)
   const [failed, setFailed] = useState(false)
-  const [linkError, setLinkError] = useState(false)
+  const [linkError, setLinkError] = useState('')
   const refresh = useRef<(choice?: string) => void>(() => {})
   const open = useCallback((url: string) => {
-    setLinkError(false)
-    void openSource(url).catch(() => setLinkError(true))
+    setLinkError('')
+    void openSource(url).catch(error =>
+      setLinkError(error instanceof MeetUnavailable ? error.message : 'Could not open this source.'))
   }, [])
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export function WorkshopToolView() {
       if (trigger === 'select') current = undefined
       if (manual) {
         setPin('')
-        setLinkError(false)
+        setLinkError('')
       }
       choice = next > pacificDay.format(new Date()) ? '' : next
       if (choice !== next) setPin('')
@@ -126,7 +127,7 @@ export function WorkshopToolView() {
         const next = event.target.value
         setPin(next)
         setSnapshot(previous => previous && { ...previous, issue: undefined })
-        setLinkError(false)
+        setLinkError('')
         refresh.current(next)
       }}>
         <option value="">Latest</option>
@@ -146,7 +147,7 @@ export function WorkshopToolView() {
       {!busy && !failed && snapshot && !snapshot.todayAvailable && (pin || issue) && <p>No verified edition for today.</p>}
       {edition && !edition.familyOwner && <p>Household events can’t be identified without the family label.</p>}
     </div>
-    {linkError && <p role="alert">Could not open this source.</p>}
+    {linkError && <p role="alert">{linkError}</p>}
     {issue && <Gazette key={JSON.stringify([issue.revision, issue.edition.familyOwner])} edition={issue.edition} art={issue.art} open={open} />}
   </div>
 }

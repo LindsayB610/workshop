@@ -5,8 +5,25 @@ export const pacificDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/
 export const openSession = () => invoke<string>('open_edition_session')
 export const closeSession = (token: string) => invoke<void>('close_edition_session', { token })
 
+export class MeetUnavailable extends Error {
+  constructor() { super('Could not open the installed Google Meet app.') }
+}
+
 export async function openSource(url: string) {
   if (!isSafeHttps(url)) throw new Error('Unsupported source')
+  const parsed = new URL(url)
+  if (parsed.hostname.replace(/\.$/, '') === 'meet.google.com') {
+    // Never discard an account choice or forward arbitrary parameters to the app.
+    const room = /^\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?$/.exec(parsed.pathname)
+    if (!room || parsed.port || parsed.hash || !/^(?:\?hs=\d+)?$/.test(parsed.search))
+      throw new MeetUnavailable()
+    try {
+      await invoke<void>('open_edition_meet', { url: 'https://meet.google.com/' + room[1] })
+    } catch {
+      throw new MeetUnavailable()
+    }
+    return
+  }
   await invoke<void>('open_external_url', { url })
 }
 

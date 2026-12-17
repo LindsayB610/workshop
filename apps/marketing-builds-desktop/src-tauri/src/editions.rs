@@ -8,6 +8,7 @@ use std::{
     io::Read,
     os::unix::fs::MetadataExt,
     path::{Component, Path},
+    process::{Command, Stdio},
     sync::Mutex,
 };
 
@@ -52,6 +53,42 @@ impl Session {
         }
         Ok(())
     }
+}
+
+const MEET_ERROR: &str = "Could not open Google Meet";
+
+fn meet_command(label: &str, url: &str) -> Reply<Command> {
+    let code = url
+        .strip_prefix("https://meet.google.com/")
+        .ok_or(MEET_ERROR)?;
+    if label != "main"
+        || code.len() != 12
+        || !code.bytes().enumerate().all(|(index, byte)| match index {
+            3 | 8 => byte == b'-',
+            _ => byte.is_ascii_lowercase(),
+        })
+    {
+        return Err(MEET_ERROR);
+    }
+
+    let mut command = Command::new("/usr/bin/open");
+    command
+        .args([
+            "-b",
+            "com.google.Chrome.app.kjgfgldnnfoeklkmfkjfagphfepbbdan",
+            url,
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    Ok(command)
+}
+
+#[tauri::command]
+pub fn open_edition_meet(window: tauri::WebviewWindow, url: String) -> Reply<()> {
+    let status = meet_command(window.label(), &url)?
+        .status()
+        .map_err(|_| MEET_ERROR)?;
+    status.success().then_some(()).ok_or(MEET_ERROR)
 }
 
 #[tauri::command]
@@ -251,6 +288,41 @@ mod tests {
         os::unix::fs::{symlink, PermissionsExt},
         path::PathBuf,
     };
+
+    #[test]
+    fn meet_targets_only_the_installed_app() {
+        let url = "https://meet.google.com/abc-defg-hij";
+        let command = meet_command("main", url).unwrap();
+        assert_eq!(command.get_program(), "/usr/bin/open");
+        assert!(command.get_args().eq([
+            "-b",
+            "com.google.Chrome.app.kjgfgldnnfoeklkmfkjfagphfepbbdan",
+            url,
+        ]));
+        assert_eq!(meet_command("preview", url).err(), Some(MEET_ERROR));
+    }
+
+    #[test]
+    fn meet_rejects_noncanonical_links() {
+        for url in [
+            "http://meet.google.com/abc-defg-hij",
+            "https://meet.google.com.evil.test/abc-defg-hij",
+            "https://meet.google.com@evil.test/abc-defg-hij",
+            "https://meet.google.com:443/abc-defg-hij",
+            "https://meet.google.com/abc-defg-hij/",
+            "https://meet.google.com/abc-defg-hij?x",
+            "https://meet.google.com/abc-defg-hij#x",
+            "https://meet.google.com/abc-defg-hij\n",
+            "https://meet.google.com/abc-defg-hiJ",
+            "https://meet.google.com/abc-defg-hi1",
+            "https://meet.google.com/abc-defg-hé",
+            "https://meet.google.com/abcd-efg-hij",
+            "https://meet.google.com/abc-defg_hij",
+            "https://meet.google.com/abc-defg-hi",
+        ] {
+            assert_eq!(meet_command("main", url).err(), Some(MEET_ERROR));
+        }
+    }
 
     fn mode(path: &Path, bits: u32) {
         fs::set_permissions(path, fs::Permissions::from_mode(bits)).unwrap();

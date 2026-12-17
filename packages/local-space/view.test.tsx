@@ -120,6 +120,31 @@ it('checks sources again at the bridge', async () => {
   await openSource(url)
   expect(invoke).toHaveBeenCalledWith('open_external_url', { url })
 })
+it('routes a direct Meet room to the app and never silently retries in the browser', async () => {
+  const url = 'https://meet.google.com/abc-defg-hij'
+  invoke.mockResolvedValueOnce(undefined)
+  await openSource(url)
+  expect(invoke).toHaveBeenCalledWith('open_edition_meet', { url })
+  invoke.mockRejectedValueOnce('Unavailable')
+  await expect(openSource(url)).rejects.toThrow('Google Meet')
+  expect(invoke).toHaveBeenCalledTimes(2)
+  for (const other of ['https://meet.google.com.example.org/abc-defg-hij', 'https://example.org/prep']) {
+    await openSource(other)
+    expect(invoke).toHaveBeenLastCalledWith('open_external_url', { url: other })
+  }
+  await expect(openSource(url + '?token=invalid')).rejects.toThrow()
+  expect(invoke).toHaveBeenCalledTimes(4)
+})
+it('normalizes Meet presentation variants without losing a requested account or opening Chrome', async () => {
+  const url = 'https://meet.google.com/abc-defg-hij'
+  invoke.mockResolvedValue(undefined)
+  await openSource('https://MEET.GOOGLE.COM:443/abc-defg-hij/?hs=122')
+  expect(invoke).toHaveBeenCalledWith('open_edition_meet', { url })
+  for (const suffix of ['?authuser=1', '?foo=bar', '#details']) {
+    await expect(openSource(url + suffix)).rejects.toThrow('Google Meet')
+  }
+  expect(invoke).toHaveBeenCalledTimes(1)
+})
 it('stops polling while hidden and resumes on visibility change', async () => {
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
   try {

@@ -3403,6 +3403,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             #[cfg(target_os = "macos")]
+            editions::open_edition_meet,
+            #[cfg(target_os = "macos")]
             editions::open_edition_session,
             #[cfg(target_os = "macos")]
             editions::close_edition_session,

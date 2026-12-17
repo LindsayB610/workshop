@@ -58,5 +58,26 @@ jobs:
         with:
           node-version: 24
 
+      # The smoke test must distinguish a normal 1230x720 window from
+      # maximized state. Hosted Macs can start with a 1024x768 desktop.
+      - name: Give the hidden window tests room for non-maximized bounds
+        run: |
+          swift - <<'SWIFT'
+          import Foundation
+          import CoreGraphics
+          let display = CGMainDisplayID()
+          let size = CGDisplayBounds(display).size
+          print("Initial virtual display", size)
+          if size.width < 1320 || size.height < 900 {
+              let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
+              let modes = CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []
+              let candidates = modes.filter { $0.width >= 1320 && $0.height >= 900 }
+              guard let mode = candidates.min(by: { $0.width * $0.height < $1.width * $1.height }),
+                    CGDisplaySetDisplayMode(display, mode, nil) == .success else {
+                  fatalError("No suitable virtual display mode: " + modes.map { String($0.width) + "x" + String($0.height) }.joined(separator: ", "))
+              }
+              print("Test virtual display", CGDisplayBounds(display).size)
+          }
+          SWIFT
       - name: Test native window recovery and shell behavior
         run: npm run test:native --workspace @marketing-builds/desktop

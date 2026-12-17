@@ -221,7 +221,8 @@ it('frames only recognized photos and clears the silhouette after a decode error
     width: '244px',
     transform: 'translate(-45%, -50%)',
     clipPath: 'polygon(0 0, 100% 0, 50% 100%)',
-    glow: 'plum',
+    glow: 'radial-gradient(plum, transparent)',
+    filter: 'brightness(1.2)',
   }
   vi.mocked(stoneFrame).mockImplementation(jpeg => jpeg === stone.jpeg ? frame : undefined)
   const show = (jpeg: string) => (
@@ -230,13 +231,23 @@ it('frames only recognized photos and clears the silhouette after a decode error
   const { container, rerender } = render(show(stone.jpeg))
   const img = () => container.querySelector<HTMLImageElement>('.ls-mast img')!
   expect(container.querySelector('.ls-mast-framed .ls-stone')).toBe(img().parentElement)
-  expect(img().parentElement?.style.background).toBe(frame.glow)
+  expect(img().parentElement?.style.backgroundImage).toBe(frame.glow)
+  const label = () => container.querySelector('.ls-stone-label')
+  expect(label()?.textContent).toBe(stone.label)
+  expect(label()?.getAttribute('aria-hidden')).toBe('true')
+  expect(img().alt).toBe(stone.label + ' · ' + stone.id)
+  expect(img().style.filter).toBe(frame.filter)
   expect(img().style.width).toBe(frame.width)
   expect(img().style.transform).toBe(frame.transform)
   expect(img().style.clipPath).toBe(frame.clipPath)
+  rerender(<Gazette edition={base} art={{ masthead: 'default.webp' }} open={vi.fn()} />)
+  expect(label()).toBeNull()
+  rerender(show(stone.jpeg))
+  expect(label()?.textContent).toBe(stone.label)
   fireEvent.error(img())
   expect(container.querySelector('.ls-mast-framed, .ls-stone')).toBeNull()
   expect(img().getAttribute('src')).toBe('default.webp')
+  expect(label()).toBeNull()
   expect(img().alt).toBe('')
   fireEvent.error(img())
   expect(img().hidden).toBe(true)
@@ -245,5 +256,7 @@ it('frames only recognized photos and clears the silhouette after a decode error
   expect(img().style.width).toBe('300%')
   expect(img().style.transform).toBe('translate(-45%,-30%)')
   expect(img().style.clipPath).toBe('')
-  expect(img().parentElement?.style.background).toBe('')
+  expect(img().parentElement?.style.backgroundImage).toBe('')
+  expect(img().style.filter).toBe('')
+  expect(label()).toBeNull()
 })

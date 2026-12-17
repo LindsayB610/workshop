@@ -268,7 +268,7 @@ export function Gazette({ edition, art, open }: Props) {
         {stone ? (
           <div
             className="ls-stone"
-            style={frame && { background: frame.glow }}
+            style={frame && { backgroundImage: frame.glow }}
           >
             <img
               key={stone.jpeg}
@@ -279,11 +279,13 @@ export function Gazette({ edition, art, open }: Props) {
                 width: frame.width,
                 transform: frame.transform,
                 clipPath: frame.clipPath,
+                filter: frame.filter,
               } : {
                 width: stone.zoom * 100 + '%',
                 transform: 'translate(-' + stone.x + '%,-' + stone.y + '%)',
               }}
             />
+            {frame && <span className="ls-stone-label" aria-hidden="true">{stone.label}</span>}
           </div>
         ) : art.masthead && (
           <img

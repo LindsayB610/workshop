@@ -25,11 +25,29 @@ const frames: Record<string,[number,number,number,string,string]> = {
   "126224-687100207": [257,49.112,52.5,"d8c838","25.583% 45.667%,48.224% 34.667%,51.776% 35.333%,72.642% 56.333%,70.866% 59.333%,48.668% 70.333%,44.673% 69.667%,25.583% 48.333%"],
   "151156-961856110": [705,50.222,51.167,"de2055","50.000% 44.667%,51.279% 44.643%,52.646% 44.861%,53.996% 45.259%,55.221% 45.771%,56.215% 46.333%,56.979% 46.968%,57.583% 47.717%,58.027% 48.549%,58.311% 49.432%,58.435% 50.333%,58.385% 51.312%,58.162% 52.389%,57.785% 53.477%,57.277% 54.488%,56.659% 55.333%,55.910% 56.019%,55.015% 56.603%,54.006% 57.077%,52.916% 57.435%,51.776% 57.667%,50.501% 57.768%,49.069% 57.744%,47.610% 57.603%,46.250% 57.352%,45.117% 57.000%,44.182% 56.541%,43.362% 55.971%,42.698% 55.296%,42.233% 54.525%,42.009% 53.667%,42.055% 52.645%,42.343% 51.456%,42.829% 50.211%,43.472% 49.021%,44.229% 48.000%,45.149% 47.104%,46.260% 46.259%,47.489% 45.528%,48.760% 44.976%"],
 }
+// Optical adjustment for dark covers only. Preserve the original JPEG.
+const exposure: Record<string,number> = {
+  "114332-1397454493": 1.12,
+  "141780-2376431963": 1.08,
+  "133852-3728085895": 1.28,
+  "133536-3919455593": 1.25,
+  "131668-1747888714": 1.1,
+  "127564-1582343773": 1.12,
+  "136556-3258135276": 1.25,
+  "155764-451338875": 1.12,
+  "104532-1612091681": 1.1,
+  "128036-1701932377": 1.1,
+  "110432-400098371": 1.25,
+  "114552-2910613173": 1.32,
+  "114440-2683618569": 1.3,
+}
 export function stoneFrame(jpeg: string) {
   let hash = 2166136261
   for (let i=0;i<jpeg.length;i++) hash = Math.imul(hash ^ jpeg.charCodeAt(i), 16777619)
-  const frame = frames[jpeg.length+"-"+(hash>>>0)]
+  const key = jpeg.length+"-"+(hash>>>0)
+  const frame = frames[key]
   if (!frame) return undefined
   const [width,x,y,color,points] = frame
-  return {width:width+"px",transform:"translate(-"+x+"%,-"+y+"%)",clipPath:"polygon("+points+")",glow:"radial-gradient(ellipse 48% 58%,#"+color+"69,transparent)"}
+  const filter = exposure[key] ? "brightness("+exposure[key]+")" : "none"
+  return {filter,width:width+"px",transform:"translate(-"+x+"%,-"+y+"%)",clipPath:"polygon("+points+")",glow:"radial-gradient(ellipse 48% 58%,#"+color+"69,transparent)"}
 }

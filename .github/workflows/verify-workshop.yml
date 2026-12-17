@@ -72,12 +72,16 @@ jobs:
               let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
               let modes = CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []
               let candidates = modes.filter { $0.width >= 1320 && $0.height >= 900 }
+              var config: CGDisplayConfigRef?
               guard let mode = candidates.min(by: { $0.width * $0.height < $1.width * $1.height }),
-                    CGDisplaySetDisplayMode(display, mode, nil) == .success else {
+                    CGBeginDisplayConfiguration(&config) == .success, let config,
+                    CGConfigureDisplayWithDisplayMode(config, display, mode, nil) == .success,
+                    CGCompleteDisplayConfiguration(config, .forSession) == .success else {
                   fatalError("No suitable virtual display mode: " + modes.map { String($0.width) + "x" + String($0.height) }.joined(separator: ", "))
               }
               print("Test virtual display", CGDisplayBounds(display).size)
           }
           SWIFT
+          swift -e 'import CoreGraphics; let size = CGDisplayBounds(CGMainDisplayID()).size; print("Session display", size); precondition(size.width >= 1320 && size.height >= 900)'
       - name: Test native window recovery and shell behavior
         run: npm run test:native --workspace @marketing-builds/desktop

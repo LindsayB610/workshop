@@ -67,7 +67,23 @@ export function App() {
   return (
     <div className="app-frame">
       {activeTool && activeToolIsInstalled ? (
-        <WorkbenchShell key={activeTool.id} activeTool={activeTool} onBackToTools={() => { setInitialSection(undefined); setActiveToolId(null); }} updater={updater} showRouteNav={activeTool.navigationMode === "host"}>
+        <WorkbenchShell
+          key={activeTool.id}
+          activeTool={activeTool}
+          onBackToTools={() => { setInitialSection(undefined); setActiveToolId(null); }}
+          headerAction={activeTool.id === "slate" && installedTools.some(tool => tool.id === "local-space")
+            ? <button
+                type="button"
+                className="back-to-tools telemetry-shortcut"
+                title="Open the latest saved Local Space briefing"
+                onClick={() => { setInitialSection(undefined); setActiveToolId("local-space"); }}
+              >
+                Telemetry
+              </button>
+            : undefined}
+          updater={updater}
+          showRouteNav={activeTool.navigationMode === "host"}
+        >
           {({ activeRouteId }) => (
             <ToolView
               activeRouteId={activeRouteId}

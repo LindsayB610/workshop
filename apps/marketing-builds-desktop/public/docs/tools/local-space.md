@@ -23,3 +23,5 @@ Return to **Tools** to close the reader. Choose **Disable tool** from its shelf
 menu to hide it. Your local archive stays intact.
 
 With Slate installed and configured, select **Open Deliveries in Slate** under Delivery watch to jump to the current Deliveries tab, even from an older edition. If several tabs match, select the document in Slate.
+
+In Slate, select **Telemetry** beside **Tools** to open the latest saved briefing. The shortcut is available when Local Space is installed and you are not editing Slate settings.

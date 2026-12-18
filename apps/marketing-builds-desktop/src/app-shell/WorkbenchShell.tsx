@@ -32,6 +32,7 @@ type WorkbenchShellChildren =
 export function WorkbenchShell({
   activeTool,
   onBackToTools,
+  headerAction,
   updater,
   showBackToTools = true,
   showRouteNav = true,
@@ -39,6 +40,7 @@ export function WorkbenchShell({
 }: {
   activeTool: ToolDefinition;
   onBackToTools: () => void;
+  headerAction?: ReactNode;
   updater?: WorkshopUpdaterController;
   showBackToTools?: boolean;
   showRouteNav?: boolean;
@@ -86,12 +88,17 @@ export function WorkbenchShell({
     <div className="workbench-shell">
       <main className="shell-main">
         <header className="shell-header">
-          {showBackToTools ? (
-            <button type="button" className="back-to-tools" onClick={onBackToTools}>
-              <ArrowLeft size={17} aria-hidden="true" />
-              <span>Tools</span>
-            </button>
-          ) : null}
+          {(showBackToTools || headerAction) && (
+            <div className="shell-navigation">
+              {showBackToTools && (
+                <button type="button" className="back-to-tools" onClick={onBackToTools}>
+                  <ArrowLeft size={17} aria-hidden="true" />
+                  <span>Tools</span>
+                </button>
+              )}
+              {headerAction}
+            </div>
+          )}
           <div className="workspace-title">
             <ToolLogo tool={activeTool} />
             <div>

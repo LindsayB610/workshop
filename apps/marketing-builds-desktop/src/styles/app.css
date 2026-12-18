@@ -897,6 +897,17 @@ h4 {
   border-color: rgba(255, 221, 0, 0.22);
 }
 
+.shell-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Avoid navigating away from Slate during configuration edits. */
+.shell-main:has(.slate-plugin form) .telemetry-shortcut {
+  display: none;
+}
+
 .back-to-tools {
   display: inline-flex;
   align-items: center;

@@ -36,6 +36,8 @@ describe("Workshop host workflow", () => {
     await user.click(screen.getByRole("button", { name: /Slate/ }));
     expect(await screen.findByRole("heading", { name: "Slate" })).toBeTruthy();
 
+    expect(screen.queryByRole("button", { name: "Telemetry" })).toBeNull();
+
     window.dispatchEvent(new Event("workshop:open-preferences"));
     expect(await screen.findByRole("dialog", { name: "Preferences" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Close Preferences" }));
@@ -94,11 +96,24 @@ describe("Workshop host workflow", () => {
     expect((await screen.findByRole("tab", {name: /Deliveries/})).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText("Parcel status")).toBeTruthy();
     expect(screen.queryByText("Test edition")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Telemetry" }));
+    expect(await screen.findByText("Test edition")).toBeTruthy();
+    expect(screen.queryByText("Parcel status")).toBeNull();
     await user.click(screen.getByRole("button", {name: "Tools"}));
     expect(screen.getByRole("button", { name: /^Local Space/ })).toBeTruthy();
     expect(window.localStorage.getItem(toolInstallStorageKey)).toEqual(saved);
     await user.click(screen.getByRole("button", {name: /^Slate/}));
     expect(await screen.findByRole("button", {name: "Open Notes"})).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Telemetry" }));
+    expect(await screen.findByText("Test edition")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open Notes" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Tools" }));
+    await user.click(screen.getByLabelText("Local Space tool actions"));
+    await user.click(within(screen.getByLabelText("Local Space tool actions").closest("details")!).getByText("Disable tool"));
+    await user.click(screen.getByRole("button", { name: /^Slate/ }));
+    expect(await screen.findByRole("button", { name: "Open Notes" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Telemetry" })).toBeNull();
   });
 
   it("recovers the affected version-four shelf without changing the fresh-install catalog behavior", async () => {

@@ -277,3 +277,17 @@ it('frames only recognized photos and clears the silhouette after a decode error
   expect(img().style.filter).toBe('')
   expect(label()).toBeNull()
 })
+
+it('opens Slate from an empty delivery section only on click when available', () => {
+  const openDeliveries = vi.fn()
+  const open = vi.fn()
+  const props = { edition: base, art: {}, open }
+  const view = render(<Gazette {...props} />)
+  const section = within(view.container.querySelector<HTMLElement>('#ls-delivery')!)
+  expect(section.queryByText('Open Deliveries in Slate')).toBeNull()
+  view.rerender(<Gazette {...props} openDeliveries={openDeliveries} />)
+  expect(openDeliveries).not.toHaveBeenCalled()
+  fireEvent.click(section.getByRole('button', {name: 'Open Deliveries in Slate'}))
+  expect(openDeliveries).toHaveBeenCalledOnce()
+  expect(open).not.toHaveBeenCalled()
+})

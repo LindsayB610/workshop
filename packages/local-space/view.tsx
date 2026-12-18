@@ -11,7 +11,7 @@ type Snapshot = NonNullable<Awaited<ReturnType<typeof readIssue>>>
 
 type Issue = NonNullable<Snapshot['issue']>
 
-export function WorkshopToolView() {
+export function WorkshopToolView({ openSlateSection }: { openSlateSection?: (section: string) => void } = {}) {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [selected, setPin] = useState('')
   const [feedback, setFeedback] = useState('')
@@ -148,6 +148,6 @@ export function WorkshopToolView() {
       {edition && !edition.familyOwner && <p>Household events can’t be identified without the family label.</p>}
     </div>
     {linkError && <p role="alert">{linkError}</p>}
-    {issue && <Gazette key={JSON.stringify([issue.revision, issue.edition.familyOwner])} edition={issue.edition} art={issue.art} open={open} />}
+    {issue && <Gazette openDeliveries={openSlateSection && (() => openSlateSection('Deliveries'))} key={JSON.stringify([issue.revision, issue.edition.familyOwner])} edition={issue.edition} art={issue.art} open={open} />}
   </div>
 }

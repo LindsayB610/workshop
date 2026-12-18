@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const readerLoaded = vi.hoisted(() => vi.fn());
 vi.mock("@workshop/local-space/view", () => {
   readerLoaded();
-  return { WorkshopToolView: () => <p>Test edition</p> };
+  return { WorkshopToolView: ({openSlateSection}: {openSlateSection?: (section: string) => void}) =>
+    <><p>Test edition</p>{openSlateSection && <button onClick={() => openSlateSection("Deliveries")}>Open section</button>}</> };
 });
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -18,6 +19,7 @@ import { toolInstallStorageKey } from "./tool-registry/installState";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   window.localStorage.clear();
 });
 
@@ -53,6 +55,7 @@ describe("Workshop host workflow", () => {
     await user.click(screen.getByRole("button", { name: /^Local Space/ }));
     expect(await screen.findByText("Test edition")).toBeTruthy();
     expect(readerLoaded).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Open section")).toBeNull();
     expect(screen.queryByLabelText("Local Space functions")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Tools" }));
     expect(screen.queryByText("Test edition")).toBeNull();
@@ -62,6 +65,40 @@ describe("Workshop host workflow", () => {
     expect(JSON.parse(window.localStorage.getItem(toolInstallStorageKey)!)).toEqual({
       schemaVersion: 5, enabledToolIds: [],
     });
+  });
+
+  it("switches from the reader to installed Slate without changing the shelf", async () => {
+    const user = userEvent.setup();
+    const saved = JSON.stringify({ schemaVersion: 5, enabledToolIds: ["slate", "local-space"] });
+    vi.stubGlobal("__TAURI_EVENT_PLUGIN_INTERNALS__", { unregisterListener: vi.fn() });
+    vi.stubGlobal("__TAURI_INTERNALS__", {
+      transformCallback: () => 1,
+      invoke: async (command: string) => {
+        if (command === "read_configured_markdown_sources")
+          return [{ id: "notes", label: "Notes", view: "markdown-tabs" }];
+        if (command === "read_configured_markdown_source")
+          return { contents: "# Overview\nWelcome\n# 📦 Deliveries\nParcel status", updatedAt: 1 };
+        if (command === "start_configured_markdown_watch") return;
+        if (command === "plugin:event|listen") return 1;
+        if (command === "plugin:event|unlisten") return;
+        throw new Error("Unexpected command");
+      },
+    });
+    window.localStorage.setItem("workshop.toolWorkspaceState.v1", JSON.stringify({
+      selections: [{ toolId: "slate", root: "/sample/slate" }],
+    }));
+    window.localStorage.setItem(toolInstallStorageKey, saved);
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /^Local Space/ }));
+    await user.click(await screen.findByText("Open section"));
+    expect((await screen.findByRole("tab", {name: /Deliveries/})).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Parcel status")).toBeTruthy();
+    expect(screen.queryByText("Test edition")).toBeNull();
+    await user.click(screen.getByRole("button", {name: "Tools"}));
+    expect(screen.getByRole("button", { name: /^Local Space/ })).toBeTruthy();
+    expect(window.localStorage.getItem(toolInstallStorageKey)).toEqual(saved);
+    await user.click(screen.getByRole("button", {name: /^Slate/}));
+    expect(await screen.findByRole("button", {name: "Open Notes"})).toBeTruthy();
   });
 
   it("recovers the affected version-four shelf without changing the fresh-install catalog behavior", async () => {

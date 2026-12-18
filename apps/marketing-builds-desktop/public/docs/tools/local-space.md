@@ -21,3 +21,5 @@ it reports the problem without switching to a browser tab.
 Other external HTTPS links open on request and may require a network connection.
 Return to **Tools** to close the reader. Choose **Disable tool** from its shelf
 menu to hide it. Your local archive stays intact.
+
+With Slate installed and configured, select **Open Deliveries in Slate** under Delivery watch to jump to the current Deliveries tab, even from an older edition. If several tabs match, select the document in Slate.

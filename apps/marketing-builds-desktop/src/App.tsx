@@ -14,6 +14,7 @@ import { browseMarkdownFile } from "./tools/markdownFileBrowse";
 
 export function App() {
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
+  const [initialSection, setInitialSection] = useState<string>();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const { appearance, setAppearance, tokens } = useAppearance();
   const updater = useWorkshopUpdater();
@@ -66,10 +67,14 @@ export function App() {
   return (
     <div className="app-frame">
       {activeTool && activeToolIsInstalled ? (
-        <WorkbenchShell activeTool={activeTool} onBackToTools={() => setActiveToolId(null)} updater={updater} showRouteNav={activeTool.navigationMode === "host"}>
+        <WorkbenchShell key={activeTool.id} activeTool={activeTool} onBackToTools={() => { setInitialSection(undefined); setActiveToolId(null); }} updater={updater} showRouteNav={activeTool.navigationMode === "host"}>
           {({ activeRouteId }) => (
             <ToolView
               activeRouteId={activeRouteId}
+              initialSection={activeTool.id === "slate" ? initialSection : undefined}
+              openSlateSection={activeTool.id === "local-space" && installedTools.some(tool => tool.id === "slate")
+                ? (section) => { setInitialSection(section); setActiveToolId("slate"); }
+                : undefined}
               browseWorkspaceRoot={browseWorkspaceRoot}
               browseMarkdownFile={browseMarkdownFile}
               onClearWorkspaceRequest={(toolId) => resetSelection(toolId)}

@@ -1,14 +1,12 @@
 import { lazy, Suspense, type ComponentType } from "react";
 import { getToolById } from "../tool-registry/tools";
-import type { ToolDefinition } from "../tool-registry/types";
-import type { WorkspaceValidationResult } from "../tool-registry/workspaceState";
 import { MegaphoneTool } from "./megaphone/MegaphoneTool";
 import { ToolPlaceholder } from "./ToolPlaceholder";
 import type { ToolViewProps } from "./types";
 import type { WorkspaceRootBrowseResult } from "./workspaceRootBrowse";
 import type { BrowseMarkdownFile } from "./markdownFileBrowse";
 
-export type ExternalWorkshopToolViewProps = {
+export type ExternalWorkshopToolViewProps = Pick<ToolViewProps, "initialSection" | "openSlateSection"> & {
   activeRouteId?: string;
   workspaceRoot?: string;
   requestWorkspaceRoot: (root?: string) => { ok: true } | { ok: false; message: string } | void;
@@ -28,6 +26,8 @@ export function lazyExternalToolView(
       <Suspense fallback={<section aria-label={`${props.tool.displayName} is loading`}>Loading {props.tool.displayName}…</section>}>
         <ExternalToolView
           activeRouteId={props.activeRouteId}
+          initialSection={props.initialSection}
+          openSlateSection={props.openSlateSection}
           workspaceRoot={props.workspaceRoot}
           requestWorkspaceRoot={(root) => props.onSetWorkspaceRequest?.(props.tool.id, root)}
           clearWorkspaceRoot={clearWorkspaceRoot ? () => clearWorkspaceRoot(props.tool.id) : undefined}
@@ -57,25 +57,21 @@ const toolViewById: Record<string, ComponentType<ToolViewProps>> = {
 
 export function ToolView({
   activeRouteId,
+  initialSection,
+  openSlateSection,
   browseWorkspaceRoot,
   browseMarkdownFile,
   onClearWorkspaceRequest,
   onSetWorkspaceRequest,
   tool,
   workspaceRoot,
-}: {
-  activeRouteId?: string;
-  browseWorkspaceRoot?: () => WorkspaceRootBrowseResult | void | Promise<WorkspaceRootBrowseResult | void>;
-  browseMarkdownFile?: BrowseMarkdownFile;
-  onSetWorkspaceRequest?: (toolId: string, root?: string) => WorkspaceValidationResult | undefined;
-  onClearWorkspaceRequest?: (toolId: string) => void;
-  tool: ToolDefinition;
-  workspaceRoot?: string;
-}) {
+}: ToolViewProps) {
   const View = toolViewById[tool.id] ?? ToolPlaceholder;
   return (
     <View
       activeRouteId={activeRouteId}
+      initialSection={initialSection}
+      openSlateSection={openSlateSection}
       browseWorkspaceRoot={browseWorkspaceRoot}
       browseMarkdownFile={browseMarkdownFile}
       onClearWorkspaceRequest={onClearWorkspaceRequest}

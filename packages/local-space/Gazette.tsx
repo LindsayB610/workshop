@@ -7,6 +7,7 @@ import './gazette.css'
 
 type Props = {
   edition: Edition
+  openDeliveries?: () => void
   art: { masthead?: string; spinel?: string }
   open: (url: string) => void
 }
@@ -67,7 +68,7 @@ function invoiceLines(body: string) {
     ))
 }
 
-export function Gazette({ edition, art, open }: Props) {
+export function Gazette({ edition, art, open, openDeliveries }: Props) {
   const [failedPhoto, setFailedPhoto] = useState<string>()
   const stone = edition.stone?.jpeg === failedPhoto ? undefined : edition.stone
   const frame = stone && stoneFrame(stone.jpeg)
@@ -447,6 +448,11 @@ export function Gazette({ edition, art, open }: Props) {
             )}
             {rows('estimate').map((item, i) => row(item, i))}
             {shipments(delivery.estimates)}
+            {openDeliveries && (
+              <p><button type="button" className="ls-source" onClick={openDeliveries}>
+                Open Deliveries in Slate
+              </button></p>
+            )}
           </section>
           {brief('today')}
         </div>

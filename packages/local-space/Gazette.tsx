@@ -243,21 +243,6 @@ export function Gazette({ edition, art, open }: Props) {
         {sources([{ label: title, url }])} <small>{stamp}</small>
       </div>
     ))
-  const provisional =
-    dailyRecord?.status === 'complete'
-      ? null
-      : dailyRecord?.status === 'ledger_changed'
-        ? 'Task list changed since this edition'
-        : dailyRecord?.status === 'partial'
-          ? 'Some sources unavailable'
-          : dailyRecord
-            ? 'Changes unverified'
-            : 'Daily coverage unavailable'
-  const gaps =
-    !edition.finance?.accounts.length ||
-    !edition.traffic?.sites.length ||
-    provisional ||
-    /incomplete|unavailable|partial/i.test(edition.coverage)
   return (
     <article
       className="ls-gazette"
@@ -496,13 +481,6 @@ export function Gazette({ edition, art, open }: Props) {
             </article>
           ))}
         </div>
-        <details key={date + asOf} open={!!gaps}>
-          <summary>
-            {gaps ? 'What I couldn’t verify' : 'Sources and last checks'}
-          </summary>
-          {provisional && <p>Provisional · {provisional}</p>}
-          <p>{edition.coverage}</p>
-        </details>
       </section>
     </article>
   )

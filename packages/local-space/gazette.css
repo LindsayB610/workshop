@@ -185,8 +185,7 @@
 }
 .ls-copy + .ls-copy,
 .ls-prep,
-.ls-desk > article,
-#ls-business > details {
+.ls-desk > article {
   border-top: var(--ls-rule);
   padding-top: 1rem;
   margin-top: 1rem;
@@ -212,15 +211,6 @@
 .ls-desk {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   margin-top: 0;
-}
-#ls-business > details {
-  color: #c6c1ca;
-  white-space: pre-line;
-}
-#ls-business summary {
-  cursor: pointer;
-  color: var(--ls-pink);
-  margin-bottom: 0.5rem;
 }
 @container gazette (max-width: 52rem) {
   .ls-spread {

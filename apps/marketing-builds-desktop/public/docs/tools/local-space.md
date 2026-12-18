@@ -8,7 +8,7 @@ The latest available Pacific date opens first. Check the date and publication
 time before acting on an older issue. Choose a date to stay on that day, or
 select **Latest** to follow new issues. **Refresh** returns to Latest even from an older date.
 It checks this Mac for the newest verified copy. The button briefly shows the
-result. Source coverage and outstanding gaps appear at the end of the edition.
+result.
 If no editions appear, confirm the publisher has exported a verified issue to
 this Mac. Refresh cannot fetch an issue from the web.
 

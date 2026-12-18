@@ -186,10 +186,27 @@ it('uses neutral event labels without a family role and marks a title-only item 
   expect(
     container.querySelector('h3[data-daily-id="point"]')?.textContent,
   ).toBe('Pickup')
-  expect(
-    container.querySelector('#ls-business details')?.textContent,
-  ).toContain('Provisional')
 })
+it.each(['complete', 'partial', 'unverified', 'ledger_changed', undefined])(
+  'omits the audit footer for daily record status %s',
+  (status) => {
+    const edition: Edition = {
+      ...base,
+      coverage: 'Source audit marker',
+      dailyRecord: status
+        ? { date: base.date, digest: 'a'.repeat(64), status, items: [] }
+        : undefined,
+    }
+    const { container } = render(
+      <Gazette edition={edition} art={{}} open={vi.fn()} />,
+    )
+    expect(container.querySelector('#ls-business > details')).toBeNull()
+    expect(container.textContent).not.toContain(edition.coverage)
+    expect(container.textContent).not.toMatch(
+      /What I couldn’t verify|Sources and last checks|Provisional|Task list changed since this edition|Some sources unavailable|Changes unverified|Daily coverage unavailable/i,
+    )
+  },
+)
 it('keeps a point event at update time upcoming with its join link in the legacy lead', () => {
   const { container } = render(
     <Gazette

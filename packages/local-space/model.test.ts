@@ -95,3 +95,35 @@ it('validates pinned header framing and restricts the inline format',()=>{
  for(const delta of [{jpeg:'https://example.org'},{jpeg:'/9j/AAAA'},{x:102},{zoom:1},{extra:1}])
    expect(()=>read({...stone,...delta})).toThrow()
 })
+
+describe('Autofactories', () => {
+  const url = 'https://example.org/boards/test-board/tasks/abcdef01-2345-4678-9012-000000000000'
+  const item = { kind: 'resume', text: 'Review the sample', url }
+  const group = { board: 'Test Board', items: [item] }
+  const rows = Array.from({ length: 6 }, (_, i) => ({ ...item, url: url.slice(0, -1) + i }))
+  const read = (autofactories: unknown) => parse({ ...daily, autofactories })
+
+  it('allows an empty list and one to five actions per board', () => {
+    const groups = [group, { board: 'Other', items: rows.slice(1) }]
+    expect(read([]).autofactories).toEqual([])
+    expect(read(groups).autofactories).toEqual(groups)
+  })
+
+  it('rejects invalid shapes, duplicate boards and repeated tasks across boards', () => {
+    for (const invalid of [
+      null, group, [{ ...group, board: ' ' }], [{ ...group, extra: true }],
+      [{ ...group, items: [] }], [{ ...group, items: rows }],
+      [group, { board: ' test board ', items: rows.slice(1) }],
+      [group, { ...group, board: 'Other' }],
+    ]) expect(() => read(invalid)).toThrow('Invalid edition')
+  })
+
+  it('requires exact action fields and direct HTTPS task links', () => {
+    for (const change of [
+      { kind: 'open' }, { text: '' }, { extra: true }, { url: url.replace('https', 'http') },
+      { url: url.replace('example', 'user@example') }, { url: url.replace('abcdef', 'ABCDEF') },
+      { url: url.replace('test-board', '..') }, { url: url.slice(0, -1) },
+      { url: url + '?q=test' }, { url: url + '#test' }, { url: url.replace('/tasks/', '/other/') },
+    ]) expect(() => read([{ ...group, items: [{ ...item, ...change }] }])).toThrow('Invalid edition')
+  })
+})

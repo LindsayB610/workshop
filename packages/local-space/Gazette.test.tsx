@@ -291,3 +291,35 @@ it('opens Slate from an empty delivery section only on click when available', ()
   expect(openDeliveries).toHaveBeenCalledOnce()
   expect(open).not.toHaveBeenCalled()
 })
+
+it('shows Autofactories only with tasks and opens each action through Workshop', () => {
+  const open = vi.fn()
+  const reader = (autofactories?: Edition['autofactories']) => (
+    <Gazette edition={{ ...base, autofactories }} art={{}} open={open} />
+  )
+  const view = render(reader())
+  expect(view.queryByText('Autofactories')).toBeNull()
+  view.rerender(reader([]))
+  expect(view.queryByText('Autofactories')).toBeNull()
+  const items = (['resume', 'update', 'close'] as const).map((kind, index) => ({
+    kind,
+    text: 'Review sample ' + index,
+    url: 'https://example.org/boards/test/tasks/abcdef01-2345-4678-9012-00000000000' + index,
+  }))
+  view.rerender(reader([{ board: 'Test Board', items }]))
+  const section = view.getByRole('heading', { name: 'Autofactories' }).parentElement!
+  expect(section.previousElementSibling?.id).toBe('ls-business')
+  fireEvent.click(view.getByRole('button', { name: 'Autofactories' }))
+  expect(document.activeElement).toBe(section)
+  expect(within(section).getByRole('heading', { name: 'Test Board' })).toBeTruthy()
+  const actions = within(section).getAllByRole('button')
+  expect(actions).toHaveLength(3)
+  actions.forEach((action, i) => {
+    expect(action.textContent).toBe(items[i].text)
+    expect(action.closest('.ls-task')?.textContent).toContain(
+      ['Pick back up', 'New update', 'Ready to close'][i],
+    )
+    fireEvent.click(action)
+  })
+  expect(open.mock.calls).toEqual(items.map(({ url }) => [url]))
+})

@@ -13,6 +13,12 @@ type Props = {
 }
 type Copy = { id?: string; text: string; links: Link[] }
 
+const actionLabels = {
+  resume: 'Pick back up',
+  update: 'New update',
+  close: 'Ready to close',
+}
+
 function clock(minutes: number) {
   return (
     (Math.floor(minutes / 60) % 12 || 12) +
@@ -79,6 +85,7 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
     feature,
     delivery,
     desk,
+    autofactories = [],
     dailyRecord,
     briefing,
     display,
@@ -228,6 +235,7 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
     traffic: 'Site traffic',
     accounts: 'Account balances',
     business: 'Business',
+    ...(autofactories.length ? { autofactories: 'Autofactories' } : {}),
   }
   function brief(key: keyof typeof briefs) {
     const items = briefs[key]
@@ -488,6 +496,24 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
           ))}
         </div>
       </section>
+      {autofactories.length > 0 && (
+        <section id="ls-autofactories" tabIndex={-1} className="ls-column-story">
+          <h2>{titles.autofactories}</h2>
+          <div className="ls-desk">
+            {autofactories.map(({ board, items }) => (
+              <article key={board}>
+                <h3>{board}</h3>
+                {items.map(({ kind, text, url }) => (
+                  <div className="ls-task" key={url}>
+                    <small>{actionLabels[kind]}</small>
+                    {sources([{ label: text, url }])}
+                  </div>
+                ))}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </article>
   )
 }

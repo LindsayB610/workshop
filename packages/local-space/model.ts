@@ -19,6 +19,10 @@ export type Edition = {
   stone?: {id:string; label:string; jpeg:string; x:number; y:number; zoom:number}
   familyOwner?: string
   desk: Story[]
+  autofactories?: {
+    board: string
+    items: { kind: 'resume' | 'update' | 'close'; text: string; url: string }[]
+  }[]
   coverage: string
   finance: { stamp: string; accounts: { name: string; cents: number; kind: string }[] } | null
   traffic: { through: string; sites: { name: string; domain: string; visitors: number[] }[] } | null
@@ -123,7 +127,7 @@ function links(row: { links: Link[] }) {
 
 function validate(d: Edition, ref: Ref) {
   fields(d, 'date phase headline dek coverage familyNote asOf',
-    'dailyUrl feature delivery events desk finance traffic dailyRecord placements display briefing stone')
+    'dailyUrl feature delivery events desk autofactories finance traffic dailyRecord placements display briefing stone')
   if ("stone" in d) {
     const s = d.stone
     check(s)
@@ -165,8 +169,30 @@ function validate(d: Edition, ref: Ref) {
     fields(story, 'label title text', 'links')
     links(story)
   })
+  if (d.autofactories !== undefined) validateAutofactories(d.autofactories)
   validateReadouts(d, issue)
   validateEditorial(d, sunday)
+}
+
+function validateAutofactories(groups: NonNullable<Edition['autofactories']>) {
+  const boards = new Set<string>()
+  const urls = new Set<string>()
+  const task = /^https:\/\/[^/?#]+\/boards\/[a-z0-9]+(?:-[a-z0-9]+)*\/tasks\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+  list(groups, group => {
+    fields(group, 'board', 'items')
+    const name = group.board.trim().replace(/\s+/g, ' ').toLowerCase()
+    check(!boards.has(name))
+    boards.add(name)
+    check(Array.isArray(group.items) && group.items.length >= 1 && group.items.length <= 5)
+    list(group.items, item => {
+      fields(item, 'kind text url')
+      check(['resume', 'update', 'close'].includes(item.kind))
+      check(isSafeHttps(item.url) && task.test(item.url))
+      const href = new URL(item.url).href
+      check(!urls.has(href))
+      urls.add(href)
+    })
+  })
 }
 
 function validateReadouts(d: Edition, issue: Date) {

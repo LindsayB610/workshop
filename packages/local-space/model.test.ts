@@ -39,8 +39,34 @@ describe('revision selection', () => {
     expect(candidates([file(), future], new Date(+now + 1)).refs[0].name).toBe(future)
   })
 
+  const sunday = '2030-01-06'
+  function readSunday(phase: string, stamp: string, through = '2030-01-04', scans: Edition['delivery']['scans'] = []) {
+    const time = new Date(stamp)
+    const revision = candidates([file(phase, +time, sunday)], new Date('2030-01-07T12:00:00Z')).refs[0]
+    expect(revision).toBeDefined()
+    return parseEdition(JSON.stringify({
+      ...sparse, date: sunday, phase, asOf: stamp, delivery: { ...sparse.delivery, scans },
+      traffic: { through, sites: [{ name: 'Test', domain: 'example.org', visitors: Array(62).fill(0) }] },
+    }), revision)
+  }
+
+  it('accepts checkin only during Pacific Sunday and keeps traffic through Friday', () => {
+    const midnight = '2030-01-06T08:00:00Z'
+    expect(readSunday('checkin', midnight).phase).toBe('checkin')
+    expect(readSunday('checkin', '2030-01-07T07:59:59Z').date).toBe(sunday)
+    expect(() => readSunday('checkin', '2030-01-06T07:59:59Z')).toThrow('Invalid edition')
+    expect(() => readSunday('checkin', '2030-01-07T08:00:00Z')).toThrow('Invalid edition')
+    expect(() => readSunday('checkin', midnight, date)).toThrow('Invalid edition')
+    expect(() => readSunday('preflight', midnight)).toThrow('Invalid edition')
+    expect(() => readSunday('delivery', midnight)).toThrow('Invalid edition')
+  })
+
+  it.each([['preflight', asOf], ['checkin', '2030-01-06T18:00:00Z']])('rejects Sunday scans for %s', (phase, stamp) => {
+    const scans = [{ title: 'Test', stamp: 'Today', url: 'https://example.org/package' }]
+    expect(() => readSunday(phase, stamp, '2030-01-04', scans)).toThrow('Invalid edition')
+  })
+
   it('admits Sunday preflight only at Pacific midnight with Friday traffic cutoff', () => {
-    const sunday = '2030-01-06'
     const names = [file(), file('preflight', +now, sunday)]
     expect(candidates(names, new Date(sunday + 'T07:59:59Z')).refs).toEqual([ref])
     const first = candidates(names, new Date(sunday + 'T08:00:00Z')).refs[0]

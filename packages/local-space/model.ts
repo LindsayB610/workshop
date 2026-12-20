@@ -146,8 +146,8 @@ function validate(d: Edition, ref: Ref) {
   const issue = new Date(d.date)
   const sunday = issue.getUTCDay() === 0
   if (sunday) {
-    check(d.phase === 'preflight')
-    issue.setUTCDate(issue.getUTCDate() - 1)
+    check(d.phase === 'preflight' || d.phase === 'checkin')
+    if (d.phase === 'preflight') issue.setUTCDate(issue.getUTCDate() - 1)
   }
   check(pacific.format(ref.ms) === issue.toISOString().slice(0, 10))
   if (d.dailyUrl != null) sourceUrl(d.dailyUrl)
@@ -155,6 +155,7 @@ function validate(d: Edition, ref: Ref) {
   links(d.feature)
   check(d.feature.image == null || d.feature.image === 'spinel')
   fields(d.delivery, d.dailyRecord ? '' : 'note', 'scans estimates')
+  if (sunday) check(d.delivery.scans.length === 0)
   for (const rows of [d.delivery.scans, d.delivery.estimates]) list(rows, row => {
     fields(row, 'title stamp', 'url')
     sourceUrl(row.url)
@@ -170,7 +171,7 @@ function validate(d: Edition, ref: Ref) {
     links(story)
   })
   if (d.autofactories !== undefined) validateAutofactories(d.autofactories)
-  validateReadouts(d, issue)
+  validateReadouts(d)
   validateEditorial(d, sunday)
 }
 
@@ -195,7 +196,7 @@ function validateAutofactories(groups: NonNullable<Edition['autofactories']>) {
   })
 }
 
-function validateReadouts(d: Edition, issue: Date) {
+function validateReadouts(d: Edition) {
   if (d.finance !== null) {
     fields(d.finance, 'stamp', 'accounts')
     const names = new Set<string>()
@@ -210,8 +211,9 @@ function validateReadouts(d: Edition, issue: Date) {
   }
   if (d.traffic !== null) {
     fields(d.traffic, 'through', 'sites')
-    issue.setUTCDate(issue.getUTCDate() - 1)
-    check(d.traffic.through === issue.toISOString().slice(0, 10))
+    const cutoff = new Date(d.date)
+    cutoff.setUTCDate(cutoff.getUTCDate() - (cutoff.getUTCDay() === 0 ? 2 : 1))
+    check(d.traffic.through === cutoff.toISOString().slice(0, 10))
     list(d.traffic.sites, site => {
       fields(site, 'name domain', 'visitors')
       check(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(site.domain))

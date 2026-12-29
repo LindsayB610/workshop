@@ -38,6 +38,7 @@ const base: Edition = {
   traffic: null,
 }
 it('places each edited item once, resolves event indices before sort and keeps evidence distinct', () => {
+  const join = { label: 'Join', url: 'https://example.org/room' }
   const items = [
     'later',
     'early',
@@ -59,13 +60,13 @@ it('places each edited item once, resolves event indices before sort and keeps e
         >
       )[id] ?? 'today',
     text: i === 0 ? 'Old prep' : 'Report ' + id,
-    links: i === 0 ? [link] : [],
+    links: i === 0 ? [join] : [],
   }))
   const edition: Edition = {
     ...base,
     briefing: { news: [{ text: 'Supplement', links: [] }] },
     events: [
-      event,
+      { ...event, links: [join] },
       { ...event, title: 'Standup', start: 540, end: 560, links: [] },
       { ...event, owner: 'Home', title: 'Bus', start: 510, links: [] },
     ],
@@ -107,13 +108,20 @@ it('places each edited item once, resolves event indices before sort and keeps e
   expect(section('delivery').textContent).toMatch(
     /Out for delivery.*Report scan.*Awaiting confirmation.*Report eta/,
   )
+  expect(section('business').querySelector('article > header h3')?.textContent).toBe('Invoices')
   expect(section('business').querySelectorAll('.ls-invoice-line')).toHaveLength(
     2,
   )
   expect(section('attention').textContent).toContain('Report action')
   getByText('Supplement')
-  fireEvent.click(within(section('calls')).getByText(link.label))
-  expect(open).toHaveBeenCalledWith(link.url)
+  const inline = within(section('calls')).getByRole('button', { name: 'Join' })
+  const details = section('timeline').querySelectorAll('details')
+  const review = Array.from(details).find(d => d.querySelector('summary')?.textContent?.includes(event.title))!
+  fireEvent.click(review.querySelector('summary')!)
+  const disclosed = within(review).getByRole('button', { name: 'Join' })
+  fireEvent.click(inline)
+  fireEvent.click(disclosed)
+  expect(open.mock.calls).toEqual([[join.url], [join.url]])
   fireEvent.click(getByRole('button', { name: 'Call prep' }))
   expect(document.activeElement).toBe(section('calls'))
   expect(event.note).toBe('Old prep')
@@ -322,4 +330,83 @@ it('shows Autofactories only with tasks and opens each action through Workshop',
     fireEvent.click(action)
   })
   expect(open.mock.calls).toEqual(items.map(({ url }) => [url]))
+})
+
+it('keeps Schedule navigable on a quiet briefing and restores lanes for events and legacy editions', () => {
+  const show = (edition: Edition) => <Gazette edition={edition} art={{}} open={vi.fn()} />
+  const view = render(show({ ...base, briefing: {} }))
+  const schedule = view.container.querySelector('#ls-timeline')!
+  expect(schedule.textContent).toBe('No meetings today')
+  expect(schedule.querySelector('.ls-agenda')).toBeNull()
+  fireEvent.click(view.getByRole('button', { name: 'Schedule' }))
+  expect(document.activeElement).toBe(schedule)
+  view.rerender(show({ ...base, briefing: {}, events: [event] }))
+  expect(schedule.querySelector('summary')?.textContent).toContain(event.title)
+  view.rerender(show(base))
+  expect(schedule.querySelector('.ls-agenda')).toBeTruthy()
+})
+
+it('numbers decisions and groups only explicitly dated statuses, preserving every row and source', () => {
+  const display = {
+    decision: 'Review · Choose a date',
+    target: 'Past target · Jan 4 · Studio · Check draft',
+    task: 'Team · Prepare copy · Include credits',
+    late: 'Overdue · Jan 3 · Editor · Send notes',
+    legacy: 'Follow up next week.',
+    watch: 'Monitor · Verify later',
+    news: 'Report · Ready',
+    home: 'Repair · Confirm time',
+    delivery: '2–4 PM · Parcel',
+    estimate: 'Friday · Supplies',
+  }
+  const items = Object.keys(display).map(id => ({
+    id,
+    kind: ['delivery', 'estimate'].includes(id) ? id : 'today',
+    text: 'Original ' + id,
+    links: [{ label: 'Source ' + id, url: 'https://example.org/' + id }],
+  }))
+  const edition: Edition = {
+    ...base,
+    briefing: {},
+    dailyRecord: { date: base.date, digest: 'a'.repeat(64), status: 'complete', items },
+    placements: { decision: 'attention', watch: 'watch', news: 'news', home: 'household' },
+    display,
+  }
+  const open = vi.fn()
+  const view = render(<Gazette edition={edition} art={{}} open={open} />)
+  const find = (selector: string) => view.container.querySelector<HTMLElement>(selector)!
+  expect(find('#ls-attention li').textContent).toContain('01Review')
+  expect(find('#ls-attention li + li').textContent).toContain('02Follow up next week.')
+  const actions = within(find('#ls-today'))
+  expect(actions.getAllByRole('table').map(table => table.querySelector('caption')?.textContent))
+    .toEqual(['Overdue', 'Past target', 'Other actions'])
+  expect(actions.getAllByText('Today’s actions')).toHaveLength(1)
+  expect(actions.getByRole('table', { name: 'Other actions' })).toBeTruthy()
+  expect(actions.getByRole('table', { name: 'Overdue' }).textContent).toContain('Jan 3EditorSend notes')
+  expect(actions.getByRole('table', { name: 'Past target' }).textContent).toContain('Jan 4StudioCheck draft')
+  expect(actions.getByRole('cell', { name: /Prepare copy · Include credits/ })).toBeTruthy()
+  for (const id of ['watch', 'news', 'home', 'delivery', 'estimate'] as const) {
+    expect(find(`[data-daily-id="${id}"] strong`).textContent).toBe(display[id].split(' · ')[0])
+  }
+  expect(view.container.querySelectorAll('[data-daily-id]')).toHaveLength(items.length)
+  for (const { id, links: [source] } of items) {
+    const button = view.getByRole('button', { name: source.label })
+    expect(button.closest('[data-daily-id]')?.getAttribute('data-daily-id')).toBe(id)
+    fireEvent.click(button)
+    expect(open).toHaveBeenLastCalledWith(source.url)
+  }
+})
+
+it('leaves legacy text intact alongside structured actions without inferring a deadline', () => {
+  const items = ['Past target · Unconfirmed', 'Plain copy', 'Studio · Review'].map((text, i) => ({
+    id: 'item' + i, text, kind: 'today', links: [],
+  }))
+  const edition: Edition = {
+    ...base,
+    dailyRecord: { date: base.date, digest: 'a'.repeat(64), status: 'partial', items },
+  }
+  const view = render(<Gazette edition={edition} art={{}} open={vi.fn()} />)
+  expect(view.getAllByRole('table')).toHaveLength(1)
+  expect(view.getByText('Past target · Unconfirmed')).toBeTruthy()
+  expect(view.getByText('Plain copy')).toBeTruthy()
 })

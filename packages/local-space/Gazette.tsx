@@ -13,6 +13,21 @@ type Props = {
 }
 type Copy = { id?: string; text: string; links: Link[] }
 
+const separator = ' · '
+
+function actionFields(text: string) {
+  const parts = text.split(separator)
+  const status =
+    parts[0] === 'Overdue' || parts[0] === 'Past target'
+      ? parts.shift()
+      : undefined
+  const date = status ? parts.shift() : undefined
+  const owner = parts.shift()
+  const action = parts.join(separator)
+  if (!owner?.trim() || !action.trim() || (status && !date?.trim())) return
+  return { status, date, owner, action }
+}
+
 const actionLabels = {
   resume: 'Pick back up',
   update: 'New update',
@@ -116,6 +131,7 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
   const groups = new Map<string, Item[]>()
   const rows = (key: string) => groups.get(key) ?? []
   const household: Copy[] = []
+  const emptyHousehold: string[] = []
   for (const raw of dailyRecord?.items ?? []) {
     const item =
       display && Object.prototype.hasOwnProperty.call(display, raw.id)
@@ -127,13 +143,14 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
         : undefined
     const key =
       item.kind === 'today'
-        ? (target ?? (briefing ? 'attention' : 'today'))
+        ? (target ?? (briefing && !actionFields(item.text) ? 'attention' : 'today'))
         : item.kind
     if (!groups.has(key)) groups.set(key, [])
     rows(key).push(item)
     if (key === 'family' || key === 'household') {
       if (!empty(item.text)) household.push(item)
       else if (item.links.length) household.push({ ...item, text: '' })
+      else emptyHousehold.push(item.id)
     }
   }
   const note = edition.familyNote.trim()
@@ -224,6 +241,7 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
     front: 'Today',
     timeline: 'Schedule',
     attention: 'Needs your attention',
+    today: 'Today’s actions',
     calls: familyOwner ? 'Call prep' : 'Event prep',
     tomorrow: briefing ? 'Looking ahead' : 'Prep for ' + tomorrow,
     bench: feature.label.split(' · ')[0] || 'Feature',
@@ -231,18 +249,75 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
     news: 'Worth knowing',
     household: 'Household updates',
     delivery: 'Delivery watch',
-    today: 'Today’s actions',
     traffic: 'Site traffic',
     accounts: 'Account balances',
     business: 'Business',
     ...(autofactories.length ? { autofactories: 'Autofactories' } : {}),
+  }
+  function labeledRow(item: Copy, index: number) {
+    const [label, ...rest] = item.text.split(separator)
+    const body = rest.join(separator)
+    if (!label.trim() || !body.trim()) return row(item, index)
+    return (
+      <div key={index} className="ls-copy" data-daily-id={item.id}>
+        <p><strong className="ls-lead">{label}</strong> {body}</p>
+        {sources(item.links)}
+      </div>
+    )
+  }
+  function actions(items: Copy[]) {
+    const parsed = items.map(item => ({ item, fields: actionFields(item.text) }))
+    const dated = parsed.some(entry => entry.fields?.status)
+    return ['Overdue', 'Past target', undefined].map(status => {
+      const group = parsed.filter(entry => entry.fields?.status === status)
+      if (!group.length) return null
+      if (!group.some(entry => entry.fields))
+        return group.map(({ item }, i) => row(item, i))
+      return (
+        <table
+          key={status ?? 'today'}
+          className="ls-actions"
+          aria-label={status || dated ? undefined : titles.today}
+        >
+          {(status || dated) && <caption>{status ?? 'Other actions'}</caption>}
+          <thead>
+            <tr>
+              {status && <th scope="col">Date</th>}
+              <th scope="col">Owner</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {group.map(({ item, fields }, i) => (
+              <tr key={i} data-daily-id={item.id}>
+                {fields?.date && <td>{fields.date}</td>}
+                {fields && <th scope="row">{fields.owner}</th>}
+                <td colSpan={fields ? 1 : 2}>
+                  {fields?.action ?? item.text}
+                  {sources(item.links)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )
+    })
   }
   function brief(key: keyof typeof briefs) {
     const items = briefs[key]
     return items.length ? (
       <section id={'ls-' + key} tabIndex={-1} className="ls-column-story">
         <h2>{titles[key]}</h2>
-        {items.map((item, i) => row(item, i))}
+        {key === 'today' ? actions(items) : key === 'attention' ? (
+          <ol className="ls-decisions">
+            {items.map((item, i) => (
+              <li key={i}>
+                <span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                {labeledRow(item, i)}
+              </li>
+            ))}
+          </ol>
+        ) : items.map(labeledRow)}
       </section>
     ) : null
   }
@@ -372,16 +447,21 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
             ))}
           </header>
           <div id="ls-timeline" tabIndex={-1}>
-            <Timeline
-              edition={{ ...edition, events: schedule.map((c) => c.event) }}
-              open={open}
-            />
+            {briefing && !schedule.length ? (
+              <p className="ls-quiet">No meetings today</p>
+            ) : (
+              <Timeline
+                edition={{ ...edition, events: schedule.map((c) => c.event) }}
+                open={open}
+              />
+            )}
             {schedule
               .filter((c) => c.event.owner === familyOwner)
               .flatMap((c) => c.items)
               .map((item, i) => row(item, i))}
           </div>
           {brief('attention')}
+          {brief('today')}
           {prep.length > 0 && (
             <section id="ls-calls" tabIndex={-1} className="ls-column-story">
               <h2>{titles.calls}</h2>
@@ -438,6 +518,7 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
           {brief('watch')}
           {brief('news')}
           {brief('household')}
+          {emptyHousehold.map(id => <span key={id} hidden data-daily-id={id} />)}
           <section id="ls-delivery" tabIndex={-1} className="ls-column-story">
             <p className="ls-flag ls-gold">Delivery watch</p>
             <h2>
@@ -446,7 +527,7 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
                 : 'No active carrier scans'}
             </h2>
             {dailyRecord
-              ? rows('delivery').map((item, i) => row(item, i))
+              ? rows('delivery').map(labeledRow)
               : shipments(delivery.scans)}
             {!dailyRecord && delivery.note && <p>{delivery.note}</p>}
             {(rows('estimate').length > 0 || delivery.estimates.length > 0) && (
@@ -454,7 +535,7 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
                 {briefing ? 'Awaiting confirmation' : 'Estimate only'}
               </h3>
             )}
-            {rows('estimate').map((item, i) => row(item, i))}
+            {rows('estimate').map(labeledRow)}
             {shipments(delivery.estimates)}
             {openDeliveries && (
               <p><button type="button" className="ls-source" onClick={openDeliveries}>
@@ -462,7 +543,6 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
               </button></p>
             )}
           </section>
-          {brief('today')}
         </div>
       </div>
       <Readouts edition={edition} open={open} />
@@ -472,26 +552,30 @@ export function Gazette({ edition, art, open, openDeliveries }: Props) {
           {desk.length === 0 && <p>No business updates.</p>}
           {desk.map((item, i) => (
             <article key={i}>
-              {prose(item.label, [item.title]) &&
-                !item.title
-                  .toLowerCase()
-                  .startsWith(item.label.toLowerCase() + ' ') && (
-                  <p className="ls-flag">{item.label}</p>
+              <header>
+                {prose(item.label, [item.title]) &&
+                  !item.title
+                    .toLowerCase()
+                    .startsWith(item.label.toLowerCase() + ' ') && (
+                    <p className="ls-flag">{item.label}</p>
+                  )}
+                <h3
+                  data-daily-id={headingId(rows('desk:' + i), [
+                    item.label,
+                    item.title,
+                  ])}
+                >
+                  {item.title}
+                </h3>
+              </header>
+              <div>
+                {story(
+                  rows('desk:' + i),
+                  item,
+                  [item.label, item.title],
+                  /\bstripe\b/i.test(item.label + ' ' + item.title),
                 )}
-              <h3
-                data-daily-id={headingId(rows('desk:' + i), [
-                  item.label,
-                  item.title,
-                ])}
-              >
-                {item.title}
-              </h3>
-              {story(
-                rows('desk:' + i),
-                item,
-                [item.label, item.title],
-                /\bstripe\b/i.test(item.label + ' ' + item.title),
-              )}
+              </div>
             </article>
           ))}
         </div>

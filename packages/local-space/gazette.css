@@ -357,3 +357,135 @@
   }
   .ls-mast-framed .ls-stone { grid-row: 3; }
 }
+
+.ls-quiet {
+  border-top: var(--ls-rule);
+  padding-top: .6rem;
+  color: #dcd9df;
+}
+.ls-decisions {
+  margin: .5rem 0 0;
+  padding: 0;
+}
+.ls-decisions li {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  gap: .6rem;
+  padding-block: .6rem;
+  font-size: clamp(1rem, 1.35cqi, 1.2rem);
+  line-height: 1.4;
+}
+.ls-decisions li + li {
+  border-top: var(--ls-rule);
+}
+.ls-decisions li > span {
+  font: 600 1.4rem/1.25 ui-monospace, monospace;
+  color: var(--ls-pink);
+}
+.ls-decisions .ls-copy,
+#ls-business .ls-copy:first-child {
+  margin-top: 0;
+}
+.ls-lead {
+  color: var(--ls-pink);
+  margin-right: .25em;
+}
+:is(#ls-news, #ls-delivery, #ls-tomorrow) .ls-lead {
+  color: #ffdd00;
+}
+#ls-delivery .ls-lead {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.ls-spread > div + div .ls-copy,
+#ls-tomorrow .ls-copy,
+#ls-business .ls-copy {
+  line-height: 1.38;
+  margin-top: .5rem;
+}
+.ls-spread > div + div .ls-copy + .ls-copy,
+#ls-tomorrow .ls-copy + .ls-copy,
+#ls-business .ls-copy + .ls-copy {
+  padding-top: .5rem;
+}
+.ls-actions {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: .85rem;
+  text-align: left;
+  line-height: 1.35;
+}
+.ls-actions caption {
+  text-align: left;
+  color: #ffdd00;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.ls-actions :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: .45rem .55rem .45rem 0;
+  border-bottom: var(--ls-rule);
+}
+.ls-actions thead th {
+  color: #c2bbc6;
+  font: 600 .8rem/1.4 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.ls-actions thead th:not(:last-child) {
+  width: 21%;
+}
+.ls-actions td {
+  color: #dcd9df;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+#ls-business .ls-desk {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-top: .6rem;
+}
+#ls-business article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 1.3rem;
+  margin: 0;
+  padding: .7rem 0;
+}
+#ls-business h3 {
+  font-size: 1.15rem;
+}
+#ls-business .ls-flag {
+  margin-bottom: .2rem;
+}
+@container gazette (max-width: 38rem) {
+  #ls-business article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .45rem;
+  }
+  .ls-actions :is(th, td) {
+    padding-right: .3rem;
+    font-size: .9rem;
+  }
+  .ls-actions thead th:not(:last-child) {
+    width: 24%;
+  }
+}
+
+#ls-today { container: action-list / inline-size; }
+@container action-list (max-width: 32rem) {
+  .ls-actions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .ls-actions tbody, .ls-actions tr { display: block; }
+  .ls-actions tr { padding: .6rem 0; border-bottom: var(--ls-rule); }
+  .ls-actions tr > :is(th,td) { display: inline-block; border: 0; padding: 0 .7rem 0 0; max-width: 100%; }
+  .ls-actions tr > td:last-child { display: block; padding: .25rem 0 0; }
+  .ls-actions tr > td:not(:last-child) { color: #ffdd00; }
+}

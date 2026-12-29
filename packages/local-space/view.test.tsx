@@ -349,3 +349,19 @@ it('keeps the empty state quiet during background checks', async () => {
   expect(screen.queryByText(/Checking local editions/)).toBeNull()
   await act(async () => { resolve([]) })
 })
+
+it('opens only exact Codex thread links, without URL navigation or fallback', async () => {
+  const url = 'codex://threads/12345678-1234-1234-abcd-0123456789ab'
+  for (const value of [url + '?x=1', url + '#post', url + '/', url + '\n',
+    url.replace('threads', 'open'), url.replace('threads', 'user@threads'),
+    url.replace('abcd', '%61bcd'), url.slice(0, -1), 'file:///tmp/example']) {
+    await expect(openSource(value)).rejects.toThrow()
+  }
+  expect(invoke).not.toHaveBeenCalled()
+  invoke.mockResolvedValueOnce(undefined)
+  await openSource(url.toUpperCase())
+  expect(invoke).toHaveBeenCalledWith('open_edition_thread', { url })
+  invoke.mockRejectedValueOnce('private native details')
+  await expect(openSource(url)).rejects.toThrow('Could not open this chat')
+  expect(invoke).toHaveBeenCalledTimes(2)
+})

@@ -63,6 +63,10 @@ export function candidates(names: string[], now: Date): { refs: Ref[]; conflict:
 }
 
 const thread = /^codex:\/\/threads\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+export function isThreadUrl(url: string): boolean {
+  return typeof url === 'string' && thread.test(url)
+}
+
 const sensitive = /token|auth|credential|password|session|secret|pwd|passcode|signature|key$|^sig$|^code$/i
 
 export function isSafeHttps(url: string): boolean {
@@ -115,7 +119,7 @@ function list<T>(rows: T[], visit: (row: T) => void) {
 }
 
 function sourceUrl(url: string) {
-  check(typeof url === 'string' && (isSafeHttps(url) || thread.test(url)))
+  check(typeof url === 'string' && (isSafeHttps(url) || isThreadUrl(url)))
 }
 
 function links(row: { links: Link[] }) {

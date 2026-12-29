@@ -126,6 +126,38 @@ pub fn open_edition_meet(window: tauri::WebviewWindow, url: String) -> Reply<()>
     status.success().then_some(()).ok_or(MEET_ERROR)
 }
 
+const THREAD_ERROR: &str = "Could not open Codex thread";
+
+fn thread_command(label: &str, url: &str) -> Reply<Command> {
+    const PREFIX: &str = "codex://threads/";
+    if label != "main" || url.len() != PREFIX.len() + 36 {
+        return Err(THREAD_ERROR);
+    }
+    let canonical = url.to_ascii_lowercase();
+    let id = canonical.strip_prefix(PREFIX).ok_or(THREAD_ERROR)?;
+    if !id.bytes().enumerate().all(|(index, byte)| match index {
+        8 | 13 | 18 | 23 => byte == b'-',
+        _ => byte.is_ascii_hexdigit(),
+    }) {
+        return Err(THREAD_ERROR);
+    }
+
+    let mut command = Command::new("/usr/bin/open");
+    command
+        .args(["-b", "com.openai.codex", &canonical])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    Ok(command)
+}
+
+#[tauri::command]
+pub fn open_edition_thread(window: tauri::WebviewWindow, url: String) -> Reply<()> {
+    let status = thread_command(window.label(), &url)?
+        .status()
+        .map_err(|_| THREAD_ERROR)?;
+    status.success().then_some(()).ok_or(THREAD_ERROR)
+}
+
 #[tauri::command]
 pub fn open_edition_session(window: tauri::WebviewWindow) -> Reply<String> {
     ACTIVE.start(window.label())
@@ -323,6 +355,43 @@ mod tests {
         os::unix::fs::{symlink, PermissionsExt},
         path::PathBuf,
     };
+
+    #[test]
+    fn thread_targets_only_codex_from_main() {
+        let url = "codex://threads/01234567-89ab-cdef-0123-456789abcdef";
+        for input in [url.to_owned(), url.to_uppercase()] {
+            let command = thread_command("main", &input).unwrap();
+            assert_eq!(command.get_program(), "/usr/bin/open");
+            assert!(command.get_args().eq(["-b", "com.openai.codex", url]));
+            assert_eq!(thread_command("preview", &input).err(), Some(THREAD_ERROR));
+        }
+    }
+
+    #[test]
+    fn thread_rejects_nonliteral_urls_and_malformed_ids() {
+        let url = "codex://threads/01234567-89ab-cdef-0123-456789abcdef";
+        for input in [
+            format!(" {url}"),
+            format!("{url}\n"),
+            format!("{url}/"),
+            format!("{url}?x"),
+            format!("{url}#x"),
+            url.replace("codex", "https"),
+            url.replace("threads", "threadx"),
+            url.replace("threads", "user@threads"),
+            url.replace("threads/", "threads/../"),
+            url.replace("89ab", "%39b"),
+            url.replace("89ab", "89ag"),
+            url.replace("89ab", "89é"),
+            url.replace("89ab", "89a\0"),
+            url.replace("89ab", "89a"),
+            url.replace("89ab", "89abc"),
+            url.replace("-8", "8-"),
+            url.replace('-', ""),
+        ] {
+            assert_eq!(thread_command("main", &input).err(), Some(THREAD_ERROR));
+        }
+    }
 
     #[test]
     fn meet_targets_only_the_installed_app() {

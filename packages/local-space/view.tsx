@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { closeSession, MeetUnavailable, openSession, openSource, pacificDay, readIssue } from './bridge'
+import { closeSession, MeetUnavailable, ThreadUnavailable, openSession, openSource, pacificDay, readIssue } from './bridge'
 import { Gazette } from './Gazette'
 import './reader.css'
 
@@ -23,7 +23,7 @@ export function WorkshopToolView({ openSlateSection }: { openSlateSection?: (sec
   const open = useCallback((url: string) => {
     setLinkError('')
     void openSource(url).catch(error =>
-      setLinkError(error instanceof MeetUnavailable ? error.message : 'Could not open this source.'))
+      setLinkError(error instanceof MeetUnavailable || error instanceof ThreadUnavailable ? error.message : 'Could not open this source.'))
   }, [])
 
   useEffect(() => {

@@ -18,6 +18,8 @@ Google Meet app installed through Chrome. Workshop passes the account email
 when saved with the link. Check the identity on Meet's preview before joining.
 If Workshop cannot open the app,
 it reports the problem without switching to a browser tab.
+On macOS, select a Codex thread link to open the original conversation in the installed desktop app. A link to a chat about a file opens the conversation, not the file itself.
+
 Other external HTTPS links open on request and may require a network connection.
 Return to **Tools** to close the reader. Choose **Disable tool** from its shelf
 menu to hide it. Your local archive stays intact.

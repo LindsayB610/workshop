@@ -3405,6 +3405,8 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             editions::open_edition_meet,
             #[cfg(target_os = "macos")]
+            editions::open_edition_thread,
+            #[cfg(target_os = "macos")]
             editions::open_edition_session,
             #[cfg(target_os = "macos")]
             editions::close_edition_session,

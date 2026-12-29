@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { candidates, isSafeHttps, parseEdition, type Edition } from './model'
+import { candidates, isSafeHttps, isThreadUrl, parseEdition, type Edition } from './model'
 
 export const pacificDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles' })
 export const openSession = () => invoke<string>('open_edition_session')
@@ -9,7 +9,18 @@ export class MeetUnavailable extends Error {
   constructor() { super('Could not open the installed Google Meet app.') }
 }
 
+export class ThreadUnavailable extends Error {
+  constructor() { super('Could not open this chat in Codex.') }
+}
+
 export async function openSource(url: string) {
+  if (isThreadUrl(url)) {
+    try {
+      return await invoke<void>('open_edition_thread', { url: url.toLowerCase() })
+    } catch {
+      throw new ThreadUnavailable()
+    }
+  }
   if (!isSafeHttps(url)) throw new Error('Unsupported source')
   const parsed = new URL(url)
   if (parsed.hostname.replace(/\.$/, '') === 'meet.google.com') {
